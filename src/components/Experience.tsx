@@ -121,18 +121,18 @@ export default function Experience() {
   }, [selectedCert]);
 
   return (
-    <section id="pengalaman" className="py-24 sm:py-32 bg-white/50 border-t border-slate-200/80 relative">
-      <div className="max-w-6xl mx-auto px-6">
+    <section id="pengalaman" className="py-16 sm:py-24 lg:py-32 bg-white/50 border-t border-slate-200/80 relative">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6">
         {/* Section Header */}
-        <div className="max-w-3xl mb-14 sm:mb-16">
+        <div className="max-w-3xl mb-10 sm:mb-16">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-indigo-50 border border-indigo-100 text-indigo-700 rounded-full text-xs font-semibold tracking-wide uppercase mb-3">
             <span className="w-1.5 h-1.5 rounded-full bg-indigo-600" />
             {t("exp.badge")}
           </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-slate-900 tracking-tight leading-tight mb-4">
+          <h2 className="text-2xl sm:text-4xl lg:text-5xl font-bold text-slate-900 tracking-tight leading-tight mb-3 sm:mb-4">
             {t("exp.title")}
           </h2>
-          <p className="text-base sm:text-lg text-slate-600 leading-relaxed">
+          <p className="text-sm sm:text-lg text-slate-600 leading-relaxed">
             {t("exp.subtitle")}
           </p>
         </div>
@@ -152,7 +152,7 @@ export default function Experience() {
                 {/* Timeline node */}
                 <div className="absolute -left-[31px] sm:-left-[39px] top-1.5 w-4 h-4 rounded-full bg-white border-3 border-indigo-600 group-hover:scale-125 transition-transform" />
 
-                <div className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-7 shadow-xs hover:shadow-md hover:border-indigo-200 transition-all duration-300">
+                <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-7 shadow-xs hover:shadow-md hover:border-indigo-200 transition-all duration-300">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
                     <div>
                       <div className="flex flex-wrap items-center gap-2 mb-1">
@@ -275,7 +275,7 @@ export default function Experience() {
             className="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl border border-slate-200 relative animate-fade-in-up"
           >
             {/* Header */}
-            <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+            <div className="p-4 sm:p-6 border-b border-slate-100 flex items-center justify-between gap-3">
               <div>
                 <span className="text-xs font-semibold text-indigo-600 uppercase tracking-wide">
                   {selectedCert.issuer} · {selectedCert.year}
@@ -307,13 +307,13 @@ export default function Experience() {
             </div>
 
             {/* Footer description */}
-            <div className="p-6 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+            <div className="p-4 sm:p-6 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <p className="text-xs text-slate-600 max-w-lg leading-relaxed">
                 {selectedCert.desc}
               </p>
               <button
                 onClick={() => setSelectedCert(null)}
-                className="px-4 py-2 bg-slate-900 text-white rounded-full text-xs font-semibold hover:bg-indigo-600 transition-colors"
+                className="self-end sm:self-auto px-4 py-2 bg-slate-900 text-white rounded-full text-xs font-semibold hover:bg-indigo-600 transition-colors shrink-0"
               >
                 Tutup
               </button>

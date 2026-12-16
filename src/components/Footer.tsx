@@ -18,25 +18,25 @@ export default function Footer() {
   };
 
   return (
-    <footer className="relative z-10 w-full pt-8 pb-36 sm:pb-40 bg-white/50 select-none">
-      <div className="max-w-6xl mx-auto px-6 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-[12px] text-slate-500">
+    <footer className="relative z-10 w-full pt-8 pb-28 sm:pb-40 bg-white/50 select-none">
+      <div className="max-w-6xl mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left text-[12px] text-slate-500">
         <p>
           © {new Date().getFullYear()}{" "}
           <strong className="font-semibold text-slate-700">{data.profile?.name || "Muhamad Fikih Rizaldi"}</strong>. {data.profile?.copyright_text || "Built using Next.js, TypeScript & Gemini API"}
         </p>
-        <div className="flex items-center gap-2 text-xs text-slate-500 whitespace-nowrap">
-          <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
+        <div className="flex items-center gap-2 text-xs text-slate-500">
+          <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse shrink-0" />
           <span className="font-medium text-slate-600">
             {data.profile?.available_tagline || "Available for Opportunities · Yogyakarta (UTC+7)"}
           </span>
         </div>
       </div>
 
-      {/* Pause motion button fixed at bottom-right corner */}
+      {/* Pause motion button fixed at bottom-right corner (desktop/tablet only so it doesn't overlap mobile dock) */}
       <button
         type="button"
         onClick={toggleMotion}
-        className="fixed bottom-3 right-4 sm:bottom-4 sm:right-6 z-40 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FAF9F6]/90 hover:bg-white text-slate-600 hover:text-slate-900 text-[11px] font-semibold border border-slate-300/80 shadow-xs backdrop-blur-md transition-all cursor-pointer"
+        className="hidden sm:inline-flex fixed bottom-4 right-6 z-40 items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FAF9F6]/90 hover:bg-white text-slate-600 hover:text-slate-900 text-[11px] font-semibold border border-slate-300/80 shadow-xs backdrop-blur-md transition-all cursor-pointer"
         aria-label={motionPaused ? "Play motion" : "Pause motion"}
       >
         {motionPaused ? (

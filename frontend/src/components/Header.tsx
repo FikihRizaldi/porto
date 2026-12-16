@@ -25,7 +25,7 @@ export default function Header() {
           : "bg-transparent py-5 sm:py-6"
       }`}
     >
-      <div className="max-w-6xl mx-auto px-6 sm:px-8 flex items-center justify-between">
+      <div className="max-w-6xl mx-auto px-4 sm:px-8 flex items-center justify-between">
         
         {/* Left: Custom Monogram Brand (like 'ik' in reference, but 'fr') */}
         <Link
@@ -134,15 +134,16 @@ export default function Header() {
               Experience & Now
             </a>
             <a
-              href="/CV_Muhamad_Fikih_Rizaldi.pdf"
+              href={data.profile?.resume_url || "/CV_Muhamad_Fikih_Rizaldi.pdf"}
               target="_blank"
+              rel="noopener noreferrer"
               onClick={() => setMobileOpen(false)}
               className="hover:text-indigo-600 py-1"
             >
               Resume (PDF)
             </a>
             <a
-              href="https://www.linkedin.com/in/muhamad-fikih-rizaldi-b04528374"
+              href={data.contact?.linkedin_url || "https://www.linkedin.com/in/muhamad-fikih-rizaldi-b04528374"}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => setMobileOpen(false)}

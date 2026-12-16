@@ -104,17 +104,17 @@ function ProjectCard({
   return (
     <article
       ref={ref}
-      className={`group bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 lg:p-10 shadow-xs hover:shadow-xl hover:shadow-indigo-500/5 hover:border-indigo-200 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+      className={`group bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl p-5 sm:p-8 lg:p-10 shadow-xs hover:shadow-xl hover:shadow-indigo-500/5 hover:border-indigo-200 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
         visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
       }`}
       style={{ transitionDelay: `${index * 80}ms` }}
     >
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-center">
         {/* Left Information */}
         <div className="lg:col-span-6 flex flex-col justify-between h-full order-2 lg:order-1">
           <div>
             {/* Meta header */}
-            <div className="flex items-center gap-2 mb-3">
+            <div className="flex flex-wrap items-center gap-2 mb-2.5 sm:mb-3">
               <span className="text-[11px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 rounded-full">
                 {project.category}
               </span>
@@ -123,27 +123,29 @@ function ProjectCard({
             </div>
 
             {/* Title */}
-            <h3 className="text-2xl sm:text-3xl font-bold text-slate-900 group-hover:text-indigo-600 transition-colors leading-tight mb-2 tracking-tight">
+            <h3 className="text-xl sm:text-3xl font-bold text-slate-900 group-hover:text-indigo-600 transition-colors leading-tight mb-2 tracking-tight">
               {project.title}
             </h3>
 
             {/* Role indicator */}
-            <div className="text-xs font-semibold text-slate-500 mb-4 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-              {roleLabel}: <span className="text-slate-800">{project.role}</span>
+            <div className="text-xs font-semibold text-slate-500 mb-3 sm:mb-4 flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+              <span>
+                {roleLabel}: <span className="text-slate-800">{project.role}</span>
+              </span>
             </div>
 
             {/* Description */}
-            <p className="text-sm sm:text-base text-slate-600 leading-relaxed mb-6">
+            <p className="text-sm sm:text-base text-slate-600 leading-relaxed mb-5 sm:mb-6">
               {project.desc}
             </p>
 
             {/* Technology Tags */}
-            <div className="flex flex-wrap gap-1.5 mb-8">
+            <div className="flex flex-wrap gap-1.5 mb-5 sm:mb-8">
               {(project.tags || []).map((tag) => (
                 <span
                   key={tag}
-                  className="text-xs px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-medium border border-slate-200/60"
+                  className="text-[11px] sm:text-xs px-2.5 sm:px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-medium border border-slate-200/60"
                 >
                   {tag}
                 </span>
@@ -223,7 +225,7 @@ function OtherProjectCard({
   };
 
   return (
-    <article className="group w-[84vw] sm:w-[360px] lg:w-[376px] shrink-0 snap-start bg-white border border-slate-200/90 rounded-3xl overflow-hidden shadow-xs hover:shadow-xl hover:shadow-indigo-500/5 hover:border-indigo-200 transition-all duration-300 flex flex-col select-none">
+    <article className="group w-[82vw] max-w-[320px] sm:max-w-none sm:w-[360px] lg:w-[376px] shrink-0 snap-start bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl overflow-hidden shadow-xs hover:shadow-xl hover:shadow-indigo-500/5 hover:border-indigo-200 transition-all duration-300 flex flex-col select-none">
       {/* Top Thumbnail */}
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 border-b border-slate-100">
         <Image
@@ -231,14 +233,14 @@ function OtherProjectCard({
           alt={project.title}
           fill
           draggable={false}
-          sizes="(max-width: 640px) 84vw, 376px"
+          sizes="(max-width: 640px) 82vw, 376px"
           className="object-cover object-top transition-transform duration-500 ease-out group-hover:scale-105 pointer-events-none"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-900/20 via-transparent to-transparent pointer-events-none" />
       </div>
 
       {/* Card Body */}
-      <div className="p-5 sm:p-6 flex flex-col flex-1">
+      <div className="p-4 sm:p-6 flex flex-col flex-1">
         {/* Meta header */}
         <div className="flex items-center gap-2 mb-2.5">
           <span className="text-[11px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 rounded-full truncate max-w-[75%]">
@@ -348,6 +350,16 @@ export default function Portfolio() {
   const [canScrollRight, setCanScrollRight] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
 
+  const getCardStep = useCallback(() => {
+    const el = sliderRef.current;
+    if (!el) return 340;
+    const firstCard = el.firstElementChild as HTMLElement | null;
+    if (!firstCard) return 340;
+    const style = window.getComputedStyle(el);
+    const gap = parseFloat(style.columnGap || style.gap || "16") || 16;
+    return firstCard.offsetWidth + gap;
+  }, []);
+
   const updateScrollState = useCallback(() => {
     const el = sliderRef.current;
     if (!el) return;
@@ -355,13 +367,12 @@ export default function Portfolio() {
     setCanScrollLeft(scrollLeft > 8);
     setCanScrollRight(scrollLeft + clientWidth < scrollWidth - 8);
 
-    const firstCard = el.firstElementChild as HTMLElement | null;
-    if (firstCard) {
-      const cardStep = firstCard.offsetWidth + 24; // card width + gap-6 (24px)
+    const cardStep = getCardStep();
+    if (cardStep > 0) {
       const idx = Math.round(scrollLeft / cardStep);
       setActiveSlide(Math.max(0, Math.min(otherProjects.length - 1, idx)));
     }
-  }, [otherProjects.length]);
+  }, [getCardStep, otherProjects.length]);
 
   useEffect(() => {
     updateScrollState();
@@ -375,8 +386,7 @@ export default function Portfolio() {
   const scrollSlider = (direction: "left" | "right") => {
     const el = sliderRef.current;
     if (!el) return;
-    const firstCard = el.firstElementChild as HTMLElement | null;
-    const step = firstCard ? firstCard.offsetWidth + 24 : 380;
+    const step = getCardStep();
     el.scrollBy({
       left: direction === "left" ? -step : step,
       behavior: "smooth",
@@ -386,8 +396,7 @@ export default function Portfolio() {
   const scrollToSlide = (index: number) => {
     const el = sliderRef.current;
     if (!el) return;
-    const firstCard = el.firstElementChild as HTMLElement | null;
-    const step = firstCard ? firstCard.offsetWidth + 24 : 380;
+    const step = getCardStep();
     el.scrollTo({
       left: index * step,
       behavior: "smooth",
@@ -426,25 +435,25 @@ export default function Portfolio() {
   const detailLabel = t("work.detail");
 
   return (
-    <section id="proyek" className="py-24 sm:py-32 bg-white/50 border-t border-slate-200/70 relative">
-      <div className="max-w-6xl mx-auto px-6">
+    <section id="proyek" className="py-16 sm:py-24 lg:py-32 bg-white/50 border-t border-slate-200/70 relative overflow-x-clip">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6">
         {/* Section Header */}
-        <div className="max-w-3xl mb-14 sm:mb-16">
+        <div className="max-w-3xl mb-10 sm:mb-16">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-indigo-50 border border-indigo-100 text-indigo-700 rounded-full text-xs font-semibold tracking-wide uppercase mb-3">
             <span className="w-1.5 h-1.5 rounded-full bg-indigo-600" />
             {t("work.badge")}
           </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-slate-900 tracking-tight leading-tight mb-4">
+          <h2 className="text-2xl sm:text-4xl lg:text-5xl font-bold text-slate-900 tracking-tight leading-tight mb-3 sm:mb-4">
             {t("work.title")}
           </h2>
-          <p className="text-base sm:text-lg text-slate-600 leading-relaxed">
+          <p className="text-sm sm:text-lg text-slate-600 leading-relaxed">
             {t("work.subtitle")}
           </p>
         </div>
 
         {/* Main / Featured Projects Stack */}
         {mainProjects.length > 0 && (
-          <div className="space-y-8 sm:space-y-10">
+          <div className="space-y-6 sm:space-y-10">
             {mainProjects.map((project, i) => (
               <ProjectCard
                 key={project.id || project.title}
@@ -462,33 +471,33 @@ export default function Portfolio() {
           <div
             className={
               mainProjects.length > 0
-                ? "mt-20 sm:mt-24 pt-14 sm:pt-16 border-t border-slate-200/80"
+                ? "mt-14 sm:mt-24 pt-10 sm:pt-16 border-t border-slate-200/80"
                 : ""
             }
           >
             {/* Header + Carousel Controls */}
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-              <div>
-                <div className="inline-flex items-center gap-2 px-3 py-1 bg-slate-100 border border-slate-200/80 text-slate-700 rounded-full text-[11px] font-semibold tracking-wide uppercase mb-2.5">
+            <div className="flex items-end justify-between gap-3 mb-6 sm:mb-8">
+              <div className="min-w-0">
+                <div className="inline-flex items-center gap-2 px-3 py-1 bg-slate-100 border border-slate-200/80 text-slate-700 rounded-full text-[11px] font-semibold tracking-wide uppercase mb-2">
                   <span className="w-1.5 h-1.5 rounded-full bg-slate-500" />
                   <span>{t("work.otherBadge")}</span>
                   <span className="text-slate-400">·</span>
                   <span className="font-mono text-slate-500">{otherProjects.length}</span>
                 </div>
-                <h3 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+                <h3 className="text-xl sm:text-3xl font-bold text-slate-900 tracking-tight">
                   {t("work.otherTitle")}
                 </h3>
-                <p className="text-sm text-slate-500 mt-1">{t("work.otherSubtitle")}</p>
+                <p className="text-xs sm:text-sm text-slate-500 mt-1">{t("work.otherSubtitle")}</p>
               </div>
 
               {/* Prev / Next Buttons */}
-              <div className="flex items-center gap-2 self-start sm:self-end shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => scrollSlider("left")}
                   disabled={!canScrollLeft}
                   aria-label="Proyek sebelumnya"
-                  className="w-10 h-10 rounded-full border border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 flex items-center justify-center shadow-2xs transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:border-slate-200 disabled:hover:text-slate-700 active:scale-95"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 flex items-center justify-center shadow-2xs transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:border-slate-200 disabled:hover:text-slate-700 active:scale-95"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
@@ -499,7 +508,7 @@ export default function Portfolio() {
                   onClick={() => scrollSlider("right")}
                   disabled={!canScrollRight}
                   aria-label="Proyek berikutnya"
-                  className="w-10 h-10 rounded-full border border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 flex items-center justify-center shadow-2xs transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:border-slate-200 disabled:hover:text-slate-700 active:scale-95"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 flex items-center justify-center shadow-2xs transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:border-slate-200 disabled:hover:text-slate-700 active:scale-95"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
@@ -508,7 +517,7 @@ export default function Portfolio() {
               </div>
             </div>
 
-            {/* Scrollable Track */}
+            {/* Scrollable Track — edge-to-edge swipe on mobile */}
             <div className="relative">
               <div
                 ref={sliderRef}
@@ -517,7 +526,7 @@ export default function Portfolio() {
                 onMouseMove={handleMouseMove}
                 onMouseUp={stopDragging}
                 onMouseLeave={stopDragging}
-                className={`flex items-stretch gap-6 overflow-x-auto pb-4 pt-1 no-scrollbar scroll-smooth ${
+                className={`flex items-stretch gap-4 sm:gap-6 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 scroll-pl-4 sm:scroll-pl-0 pb-4 pt-1 no-scrollbar touch-pan-x [-webkit-overflow-scrolling:touch] ${
                   isDragging ? "cursor-grabbing snap-none" : "cursor-grab snap-x snap-mandatory"
                 }`}
               >

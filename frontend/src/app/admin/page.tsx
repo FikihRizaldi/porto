@@ -1681,7 +1681,7 @@ export default function AdminPage() {
             <div className="space-y-6">
               <div className="border-b border-slate-100 pb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-xl font-bold text-slate-900">Kelola Proyek & Studi Kasus</h3>
+                  <h3 className="text-xl font-bold text-slate-900">Kelola Proyek</h3>
                   <p className="text-xs text-slate-500">
                     Pisahkan antara <strong>Project Utama</strong> (kartu besar vertikal) dan{" "}
                     <strong>Other Project</strong> (slider geser horizontal).

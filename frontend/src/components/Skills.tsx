@@ -45,18 +45,18 @@ export default function Skills() {
   const categories = data.skillCategories && data.skillCategories.length > 0 ? data.skillCategories : skillCategories;
 
   return (
-    <section id="keahlian" className="py-24 sm:py-32 bg-white/50 border-t border-slate-200/80 relative">
-      <div className="max-w-6xl mx-auto px-6">
+    <section id="keahlian" className="py-16 sm:py-24 lg:py-32 bg-white/50 border-t border-slate-200/80 relative">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6">
         {/* Section Header */}
-        <div className="max-w-3xl mb-14 sm:mb-16">
+        <div className="max-w-3xl mb-10 sm:mb-16">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-indigo-50 border border-indigo-100 text-indigo-700 rounded-full text-xs font-semibold tracking-wide uppercase mb-3">
             <span className="w-1.5 h-1.5 rounded-full bg-indigo-600" />
             {t("skills.badge")}
           </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-slate-900 tracking-tight leading-tight mb-4">
+          <h2 className="text-2xl sm:text-4xl lg:text-5xl font-bold text-slate-900 tracking-tight leading-tight mb-3 sm:mb-4">
             {t("skills.title")}
           </h2>
-          <p className="text-base sm:text-lg text-slate-600 leading-relaxed">
+          <p className="text-sm sm:text-lg text-slate-600 leading-relaxed">
             {t("skills.subtitle")}
           </p>
         </div>

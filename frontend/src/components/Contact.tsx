@@ -39,9 +39,9 @@ export default function Contact() {
   };
 
   return (
-    <section id="kontak" className="py-24 sm:py-32 bg-white/50 border-t border-slate-200/80 relative">
-      <div className="max-w-6xl mx-auto px-6">
-        <div className="relative rounded-3xl bg-slate-900 text-white p-8 sm:p-12 lg:p-16 overflow-hidden shadow-2xl">
+    <section id="kontak" className="py-16 sm:py-24 lg:py-32 bg-white/50 border-t border-slate-200/80 relative">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6">
+        <div className="relative rounded-2xl sm:rounded-3xl bg-slate-900 text-white p-6 sm:p-12 lg:p-16 overflow-hidden shadow-2xl">
           {/* Subtle Ambient Indigo Gradients */}
           <div className="absolute top-0 right-0 w-[450px] h-[450px] bg-indigo-600/20 rounded-full blur-3xl pointer-events-none" />
           <div className="absolute -bottom-20 -left-20 w-[400px] h-[400px] bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -54,26 +54,26 @@ export default function Contact() {
             </div>
 
             {/* Headline */}
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-tight mb-6">
+            <h2 className="text-2xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-tight mb-4 sm:mb-6">
               {data.contact?.contact_title || t("contact.title")}
             </h2>
 
-            <p className="text-base sm:text-lg text-slate-300 leading-relaxed mb-10 max-w-2xl">
+            <p className="text-sm sm:text-lg text-slate-300 leading-relaxed mb-8 sm:mb-10 max-w-2xl">
               {data.contact?.contact_subtitle || t("contact.subtitle")}
             </p>
 
             {/* Interactive Email Bar & Quick Action */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mb-10">
-              <div className="flex-1 flex items-center justify-between px-5 py-3.5 bg-white/5 border border-white/15 rounded-2xl backdrop-blur-md">
-                <div className="flex items-center gap-3">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mb-8 sm:mb-10">
+              <div className="flex-1 min-w-0 flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 bg-white/5 border border-white/15 rounded-2xl backdrop-blur-md">
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                   <svg className="w-5 h-5 text-indigo-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" />
                   </svg>
-                  <span className="font-mono text-sm sm:text-base text-slate-200 select-all">{email}</span>
+                  <span className="font-mono text-xs sm:text-base text-slate-200 select-all truncate">{email}</span>
                 </div>
                 <button
                   onClick={handleCopy}
-                  className="text-xs font-semibold text-indigo-300 hover:text-white px-3 py-1 rounded-lg hover:bg-white/10 transition-colors"
+                  className="text-xs font-semibold text-indigo-300 hover:text-white px-2.5 sm:px-3 py-1 rounded-lg hover:bg-white/10 transition-colors shrink-0 whitespace-nowrap"
                 >
                   {copied ? t("contact.copied") : t("contact.copy")}
                 </button>

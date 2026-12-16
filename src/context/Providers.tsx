@@ -28,7 +28,7 @@ const translations = {
     "hero.cta.contact": "Hubungi Saya",
 
     "work.badge": "Selected Works",
-    "work.title": "Proyek Pilihan & Studi Kasus",
+    "work.title": "Proyek Pilihan",
     "work.subtitle": "Eksplorasi nyata memecahkan tantangan melalui Machine Learning, otomatisasi deployment MLOps, dan sistem manajemen web terintegrasi.",
     "work.viewCode": "Lihat Source Code",
     "work.viewLive": "Kunjungi Proyek",
@@ -77,7 +77,7 @@ const translations = {
     "hero.cta.contact": "Get in Touch",
 
     "work.badge": "Selected Works",
-    "work.title": "Featured Projects & Case Studies",
+    "work.title": "Featured Projects",
     "work.subtitle": "Real-world engineering solving technical challenges through Machine Learning, MLOps automation, and integrated web systems.",
     "work.viewCode": "View Source Code",
     "work.viewLive": "Visit Project",

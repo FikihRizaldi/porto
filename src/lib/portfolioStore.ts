@@ -143,7 +143,7 @@ const defaultPortfolio: PortfolioData = {
         { category: "Modern Fullstack", tech: "Next.js · React · TypeScript" },
         { category: "Database & API", tech: "FastAPI · PostgreSQL" },
       ],
-      button_text: "Explore 5 Case Studies →",
+      button_text: "Explore Projects →",
       button_link: "#proyek",
     },
     {

@@ -233,7 +233,7 @@ export default function Hero() {
   return (
     <section
       id="beranda"
-      className="relative min-h-[max(860px,100svh)] pt-24 sm:pt-28 pb-36 sm:pb-40 flex flex-col items-center justify-center bg-transparent select-none"
+      className="relative min-h-[max(760px,100svh)] sm:min-h-[max(860px,100svh)] pt-22 sm:pt-28 pb-32 sm:pb-40 flex flex-col items-center justify-center bg-transparent select-none overflow-x-clip"
     >
       {/* MAIN EDITORIAL CONTENT & HEADLINE */}
       <div className="relative z-10 w-full max-w-5xl mx-auto px-4 flex flex-col items-center text-center">
@@ -271,21 +271,20 @@ export default function Hero() {
               className="stack-card bg-white flex flex-col"
             >
               <div
-                style={{ position: "relative", width: "100%", height: "355px" }}
-                className="rounded-[12px] overflow-hidden bg-gradient-to-b from-indigo-100/90 via-indigo-50/70 to-slate-100 border border-indigo-100/80 shadow-inner"
+                className="relative w-full flex-1 min-h-0 rounded-[12px] overflow-hidden bg-gradient-to-b from-indigo-100/90 via-indigo-50/70 to-slate-100 border border-indigo-100/80 shadow-inner"
               >
                 <Image
                   src={profile?.avatar_url || card0?.image || "/profile.png"}
                   alt={`${profile?.name || "Muhamad Fikih Rizaldi"} profile`}
                   fill
                   priority
-                  sizes="(max-width: 600px) 82vw, 330px"
+                  sizes="(max-width: 600px) 76vw, 330px"
                   className="object-cover object-top"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-900/10 via-transparent to-transparent pointer-events-none" />
               </div>
 
-              <p className="font-handwritten text-lg sm:text-xl text-slate-800 text-center mt-3 -rotate-1 select-none">
+              <p className="font-handwritten text-base sm:text-xl text-slate-800 text-center mt-2.5 sm:mt-3 shrink-0 -rotate-1 select-none">
                 {profile?.handwritten_note || card0?.note || "Hey, nice to have you here"}
               </p>
             </article>
@@ -447,7 +446,7 @@ export default function Hero() {
                 href={card3?.button_link || "#proyek"}
                 className="w-full py-2.5 text-center text-xs font-bold text-white bg-slate-900 rounded-xl hover:bg-indigo-600 transition-colors block shadow-xs"
               >
-                {card3?.button_text || "Explore 5 Case Studies →"}
+                {card3?.button_text || "Explore Projects →"}
               </a>
             </article>
 
