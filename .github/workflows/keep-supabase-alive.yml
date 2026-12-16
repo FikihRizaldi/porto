@@ -1,0 +1,21 @@
+name: Keep Supabase Active
+
+on:
+  schedule:
+    # Ping every 3 days at 02:00 UTC so Supabase Free Tier never auto-pauses (7-day limit)
+    - cron: "0 2 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Portfolio API to keep Supabase database active
+        run: |
+          RESPONSE=$(curl -sS -D - -o /dev/null "https://fikihporto.vercel.app/api/backend/portfolio")
+          echo "$RESPONSE"
+          if echo "$RESPONSE" | grep -iq "x-portfolio-source: supabase"; then
+            echo "Supabase connection is active!"
+          else
+            echo "::warning::Portfolio API did not report supabase as source — check if Supabase project is paused."
+          fi

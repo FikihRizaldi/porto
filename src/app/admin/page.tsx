@@ -8,7 +8,7 @@ import { usePortfolio, Project, SkillCategory, ExperienceItem, Certificate } fro
 const API_BASE = "/api/backend";
 
 export default function AdminPage() {
-  const { data: portfolioData, refreshPortfolio, updatePortfolioLocally } = usePortfolio();
+  const { data: portfolioData, dbConnected, dbError, refreshPortfolio, persistPortfolio } = usePortfolio();
 
   // Authentication State
   const [token, setToken] = useState<string | null>(null);
@@ -127,6 +127,7 @@ export default function AdminPage() {
   // Active Tab: profile | hero | projects | skills | experience | certificates | contact | password
   const [activeTab, setActiveTab] = useState<string>("profile");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastType, setToastType] = useState<"success" | "error">("success");
   const [saving, setSaving] = useState<boolean>(false);
 
   // Local Form States initialized from portfolioData
@@ -185,9 +186,10 @@ export default function AdminPage() {
     setAuthChecking(false);
   }, []);
 
-  const showToast = (msg: string) => {
+  const showToast = (msg: string, type: "success" | "error" = "success") => {
+    setToastType(type);
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+    setTimeout(() => setToastMessage(null), type === "error" ? 6000 : 3500);
   };
 
   // Emergency Master Key Reset Handler
@@ -313,10 +315,10 @@ export default function AdminPage() {
     setToken(null);
   };
 
-  // File Upload Helper
+  // File Upload Helper (wajib tersimpan di Supabase Storage, tidak diam-diam fallback base64)
   const handleUpload = async (file: File, onSuccess: (url: string) => void) => {
     if (!token) return;
-    showToast("Mengunggah file...");
+    showToast("Mengunggah file ke Supabase Storage...");
     try {
       const formData = new FormData();
       formData.append("file", file);
@@ -326,23 +328,23 @@ export default function AdminPage() {
         body: formData,
       });
 
-      if (res.ok) {
-        const json = await res.json();
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.url) {
         onSuccess(json.url);
-        showToast("File berhasil diunggah!");
+        showToast("File berhasil diunggah ke Supabase Storage!");
         return;
       }
-    } catch (err) {}
 
-    // Fallback: Read as Base64 Data URL so image upload works anywhere without backend
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        onSuccess(reader.result);
-        showToast("File berhasil disimpan!");
-      }
-    };
-    reader.readAsDataURL(file);
+      const errMsg =
+        json.error || `Gagal mengunggah file (HTTP ${res.status}). Pastikan Supabase aktif.`;
+      showToast(errMsg, "error");
+      alert("Upload Gagal:\n\n" + errMsg);
+    } catch (err: any) {
+      const errMsg =
+        err?.message || "Gagal menghubungi server upload. Pastikan koneksi internet & Supabase aktif.";
+      showToast(errMsg, "error");
+      alert("Upload Gagal:\n\n" + errMsg);
+    }
   };
 
   // Save Profile Handler
@@ -375,35 +377,22 @@ export default function AdminPage() {
         };
       }
 
-      updatePortfolioLocally({
-        ...portfolioData,
-        profile: profileForm,
-        heroCards: cards,
-      });
+      const result = await persistPortfolio(
+        {
+          ...portfolioData,
+          profile: profileForm,
+          heroCards: cards,
+        },
+        token
+      );
 
-      try {
-        await fetch(`${API_BASE}/portfolio/profile`, {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(profileForm),
-        });
-        await fetch(`${API_BASE}/portfolio/hero-cards/0`, {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            image: profileForm.avatar_url,
-            note: profileForm.handwritten_note,
-          }),
-        });
-      } catch (err) {}
-      // refreshPortfolio skipped: updatePortfolioLocally already persists to localStorage
-      showToast("Profil & Hero berhasil disimpan!");
+      if (!result.ok) {
+        showToast("Gagal menyimpan ke Supabase!", "error");
+        alert("GAGAL MENYIMPAN KE DATABASE!\n\n" + (result.error || "Koneksi Supabase terputus."));
+        return;
+      }
+
+      showToast("Profil & Hero berhasil disimpan ke Supabase!");
     } catch (err: any) {
       alert(err.message);
     } finally {
@@ -423,24 +412,22 @@ export default function AdminPage() {
       } else {
         cards.push({ index: cardIndex, ...cardData });
       }
-      updatePortfolioLocally({
-        ...portfolioData,
-        heroCards: cards,
-      });
 
-      try {
-        await fetch(`${API_BASE}/portfolio/hero-cards/${cardIndex}`, {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(cardData),
-        });
-      } catch (err) {}
+      const result = await persistPortfolio(
+        {
+          ...portfolioData,
+          heroCards: cards,
+        },
+        token
+      );
 
-      // refreshPortfolio skipped: updatePortfolioLocally already persists to localStorage
-      showToast(`Kartu #${cardIndex} berhasil disimpan!`);
+      if (!result.ok) {
+        showToast("Gagal menyimpan kartu ke Supabase!", "error");
+        alert("GAGAL MENYIMPAN KE DATABASE!\n\n" + (result.error || "Koneksi Supabase terputus."));
+        return;
+      }
+
+      showToast(`Kartu #${cardIndex} berhasil disimpan ke Supabase!`);
     } catch (err: any) {
       alert(err.message);
     } finally {
@@ -460,28 +447,24 @@ export default function AdminPage() {
       } else {
         updatedProjects = updatedProjects.map((p) => (p.id === project.id ? project : p));
       }
-      updatePortfolioLocally({
-        ...portfolioData,
-        projects: updatedProjects,
-      });
 
-      try {
-        const url = isNewProject ? `${API_BASE}/portfolio/projects` : `${API_BASE}/portfolio/projects/${project.id}`;
-        const method = isNewProject ? "POST" : "PUT";
-        await fetch(url, {
-          method,
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(project),
-        });
-      } catch (err) {}
+      const result = await persistPortfolio(
+        {
+          ...portfolioData,
+          projects: updatedProjects,
+        },
+        token
+      );
 
-      // refreshPortfolio skipped: updatePortfolioLocally already persists to localStorage
+      if (!result.ok) {
+        showToast("Gagal menyimpan proyek ke Supabase!", "error");
+        alert("GAGAL MENYIMPAN PROYEK KE DATABASE!\n\n" + (result.error || "Koneksi Supabase terputus."));
+        return;
+      }
+
       setEditingProject(null);
       setIsNewProject(false);
-      showToast("Proyek berhasil disimpan!");
+      showToast("Proyek berhasil disimpan permanen ke Supabase!");
     } catch (err: any) {
       alert(err.message);
     } finally {
@@ -492,19 +475,27 @@ export default function AdminPage() {
   // Delete Project Handler
   const handleDeleteProject = async (id: number) => {
     if (!token || !confirm("Yakin ingin menghapus proyek ini?")) return;
-    const updatedProjects = (portfolioData.projects || []).filter((p) => p.id !== id);
-    updatePortfolioLocally({
-      ...portfolioData,
-      projects: updatedProjects,
-    });
+    setSaving(true);
     try {
-      await fetch(`${API_BASE}/portfolio/projects/${id}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-    } catch (err) {}
-    // refreshPortfolio skipped: updatePortfolioLocally already persists to localStorage
-    showToast("Proyek berhasil dihapus.");
+      const updatedProjects = (portfolioData.projects || []).filter((p) => p.id !== id);
+      const result = await persistPortfolio(
+        {
+          ...portfolioData,
+          projects: updatedProjects,
+        },
+        token
+      );
+
+      if (!result.ok) {
+        showToast("Gagal menghapus proyek di Supabase!", "error");
+        alert("GAGAL MENGHAPUS DI DATABASE!\n\n" + (result.error || "Koneksi Supabase terputus."));
+        return;
+      }
+
+      showToast("Proyek berhasil dihapus dari Supabase.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   // Save Skill Handler
@@ -518,27 +509,23 @@ export default function AdminPage() {
       } else {
         updatedSkills.push({ ...cat, id: Date.now() });
       }
-      updatePortfolioLocally({
-        ...portfolioData,
-        skillCategories: updatedSkills,
-      });
 
-      try {
-        const url = cat.id ? `${API_BASE}/portfolio/skills/${cat.id}` : `${API_BASE}/portfolio/skills`;
-        const method = cat.id ? "PUT" : "POST";
-        await fetch(url, {
-          method,
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(cat),
-        });
-      } catch (err) {}
+      const result = await persistPortfolio(
+        {
+          ...portfolioData,
+          skillCategories: updatedSkills,
+        },
+        token
+      );
 
-      // refreshPortfolio skipped: updatePortfolioLocally already persists to localStorage
+      if (!result.ok) {
+        showToast("Gagal menyimpan keahlian ke Supabase!", "error");
+        alert("GAGAL MENYIMPAN KE DATABASE!\n\n" + (result.error || "Koneksi Supabase terputus."));
+        return;
+      }
+
       setEditingSkill(null);
-      showToast("Kategori keahlian berhasil disimpan!");
+      showToast("Kategori keahlian berhasil disimpan ke Supabase!");
     } catch (err: any) {
       alert(err.message);
     } finally {
@@ -549,19 +536,27 @@ export default function AdminPage() {
   // Delete Skill Handler
   const handleDeleteSkill = async (id: number) => {
     if (!token || !confirm("Yakin ingin menghapus kategori keahlian ini?")) return;
-    const updatedSkills = (portfolioData.skillCategories || []).filter((s) => s.id !== id);
-    updatePortfolioLocally({
-      ...portfolioData,
-      skillCategories: updatedSkills,
-    });
+    setSaving(true);
     try {
-      await fetch(`${API_BASE}/portfolio/skills/${id}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-    } catch (err) {}
-    // refreshPortfolio skipped: updatePortfolioLocally already persists to localStorage
-    showToast("Kategori keahlian berhasil dihapus.");
+      const updatedSkills = (portfolioData.skillCategories || []).filter((s) => s.id !== id);
+      const result = await persistPortfolio(
+        {
+          ...portfolioData,
+          skillCategories: updatedSkills,
+        },
+        token
+      );
+
+      if (!result.ok) {
+        showToast("Gagal menghapus keahlian di Supabase!", "error");
+        alert("GAGAL MENGHAPUS DI DATABASE!\n\n" + (result.error || "Koneksi Supabase terputus."));
+        return;
+      }
+
+      showToast("Kategori keahlian berhasil dihapus dari Supabase.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   // Save Experience Handler
@@ -575,28 +570,24 @@ export default function AdminPage() {
       } else {
         updatedExp = updatedExp.map((e) => (e.id === item.id ? item : e));
       }
-      updatePortfolioLocally({
-        ...portfolioData,
-        experiences: updatedExp,
-      });
 
-      try {
-        const url = isNewExp ? `${API_BASE}/portfolio/experience` : `${API_BASE}/portfolio/experience/${item.id}`;
-        const method = isNewExp ? "POST" : "PUT";
-        await fetch(url, {
-          method,
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(item),
-        });
-      } catch (err) {}
+      const result = await persistPortfolio(
+        {
+          ...portfolioData,
+          experiences: updatedExp,
+        },
+        token
+      );
 
-      // refreshPortfolio skipped: updatePortfolioLocally already persists to localStorage
+      if (!result.ok) {
+        showToast("Gagal menyimpan riwayat ke Supabase!", "error");
+        alert("GAGAL MENYIMPAN KE DATABASE!\n\n" + (result.error || "Koneksi Supabase terputus."));
+        return;
+      }
+
       setEditingExp(null);
       setIsNewExp(false);
-      showToast("Riwayat berhasil disimpan!");
+      showToast("Riwayat berhasil disimpan ke Supabase!");
     } catch (err: any) {
       alert(err.message);
     } finally {
@@ -607,19 +598,27 @@ export default function AdminPage() {
   // Delete Experience Handler
   const handleDeleteExp = async (id: number) => {
     if (!token || !confirm("Yakin ingin menghapus riwayat ini?")) return;
-    const updatedExp = (portfolioData.experiences || []).filter((e) => e.id !== id);
-    updatePortfolioLocally({
-      ...portfolioData,
-      experiences: updatedExp,
-    });
+    setSaving(true);
     try {
-      await fetch(`${API_BASE}/portfolio/experience/${id}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-    } catch (err) {}
-    // refreshPortfolio skipped: updatePortfolioLocally already persists to localStorage
-    showToast("Riwayat berhasil dihapus.");
+      const updatedExp = (portfolioData.experiences || []).filter((e) => e.id !== id);
+      const result = await persistPortfolio(
+        {
+          ...portfolioData,
+          experiences: updatedExp,
+        },
+        token
+      );
+
+      if (!result.ok) {
+        showToast("Gagal menghapus riwayat di Supabase!", "error");
+        alert("GAGAL MENGHAPUS DI DATABASE!\n\n" + (result.error || "Koneksi Supabase terputus."));
+        return;
+      }
+
+      showToast("Riwayat berhasil dihapus dari Supabase.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   // Save Certificate Handler
@@ -633,28 +632,24 @@ export default function AdminPage() {
       } else {
         updatedCerts = updatedCerts.map((c) => (c.id === cert.id ? cert : c));
       }
-      updatePortfolioLocally({
-        ...portfolioData,
-        certificates: updatedCerts,
-      });
 
-      try {
-        const url = isNewCert ? `${API_BASE}/portfolio/certificates` : `${API_BASE}/portfolio/certificates/${cert.id}`;
-        const method = isNewCert ? "POST" : "PUT";
-        await fetch(url, {
-          method,
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(cert),
-        });
-      } catch (err) {}
+      const result = await persistPortfolio(
+        {
+          ...portfolioData,
+          certificates: updatedCerts,
+        },
+        token
+      );
 
-      // refreshPortfolio skipped: updatePortfolioLocally already persists to localStorage
+      if (!result.ok) {
+        showToast("Gagal menyimpan sertifikat ke Supabase!", "error");
+        alert("GAGAL MENYIMPAN KE DATABASE!\n\n" + (result.error || "Koneksi Supabase terputus."));
+        return;
+      }
+
       setEditingCert(null);
       setIsNewCert(false);
-      showToast("Sertifikat berhasil disimpan!");
+      showToast("Sertifikat berhasil disimpan ke Supabase!");
     } catch (err: any) {
       alert(err.message);
     } finally {
@@ -665,19 +660,27 @@ export default function AdminPage() {
   // Delete Certificate Handler
   const handleDeleteCert = async (id: number) => {
     if (!token || !confirm("Yakin ingin menghapus sertifikat ini?")) return;
-    const updatedCerts = (portfolioData.certificates || []).filter((c) => c.id !== id);
-    updatePortfolioLocally({
-      ...portfolioData,
-      certificates: updatedCerts,
-    });
+    setSaving(true);
     try {
-      await fetch(`${API_BASE}/portfolio/certificates/${id}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-    } catch (err) {}
-    // refreshPortfolio skipped: updatePortfolioLocally already persists to localStorage
-    showToast("Sertifikat berhasil dihapus.");
+      const updatedCerts = (portfolioData.certificates || []).filter((c) => c.id !== id);
+      const result = await persistPortfolio(
+        {
+          ...portfolioData,
+          certificates: updatedCerts,
+        },
+        token
+      );
+
+      if (!result.ok) {
+        showToast("Gagal menghapus sertifikat di Supabase!", "error");
+        alert("GAGAL MENGHAPUS DI DATABASE!\n\n" + (result.error || "Koneksi Supabase terputus."));
+        return;
+      }
+
+      showToast("Sertifikat berhasil dihapus dari Supabase.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   // Save Contact Handler
@@ -685,24 +688,21 @@ export default function AdminPage() {
     if (!token) return;
     setSaving(true);
     try {
-      updatePortfolioLocally({
-        ...portfolioData,
-        contact: contactForm,
-      });
+      const result = await persistPortfolio(
+        {
+          ...portfolioData,
+          contact: contactForm,
+        },
+        token
+      );
 
-      try {
-        await fetch(`${API_BASE}/portfolio/contact`, {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(contactForm),
-        });
-      } catch (err) {}
+      if (!result.ok) {
+        showToast("Gagal menyimpan kontak ke Supabase!", "error");
+        alert("GAGAL MENYIMPAN KE DATABASE!\n\n" + (result.error || "Koneksi Supabase terputus."));
+        return;
+      }
 
-      // refreshPortfolio skipped: updatePortfolioLocally already persists to localStorage
-      showToast("Informasi kontak berhasil disimpan!");
+      showToast("Informasi kontak berhasil disimpan ke Supabase!");
     } catch (err: any) {
       alert(err.message);
     } finally {
@@ -975,8 +975,18 @@ export default function AdminPage() {
     <div className="min-h-screen bg-[#FAF9F6] text-slate-800 font-sans flex flex-col">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-5 right-5 z-50 px-5 py-3 rounded-2xl bg-slate-900 text-white text-xs sm:text-sm font-semibold shadow-2xl flex items-center gap-2.5 border border-slate-700 animate-fade-in-up">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+        <div
+          className={`fixed top-5 right-5 z-50 px-5 py-3 rounded-2xl text-white text-xs sm:text-sm font-semibold shadow-2xl flex items-center gap-2.5 border animate-fade-in-up ${
+            toastType === "error"
+              ? "bg-red-700 border-red-500"
+              : "bg-slate-900 border-slate-700"
+          }`}
+        >
+          <span
+            className={`w-2 h-2 rounded-full animate-pulse ${
+              toastType === "error" ? "bg-red-200" : "bg-emerald-400"
+            }`}
+          />
           <span>{toastMessage}</span>
         </div>
       )}
@@ -989,9 +999,31 @@ export default function AdminPage() {
           </div>
           <div>
             <h2 className="text-sm font-bold text-slate-900 leading-tight">Control Center</h2>
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Backend & SQLite Aktif</span>
+            <div className="flex items-center gap-1.5 text-[11px] font-medium">
+              <span
+                className={`w-1.5 h-1.5 rounded-full animate-pulse ${
+                  dbConnected === false
+                    ? "bg-red-500"
+                    : dbConnected === true
+                    ? "bg-emerald-500"
+                    : "bg-amber-400"
+                }`}
+              />
+              <span
+                className={
+                  dbConnected === false
+                    ? "text-red-600 font-bold"
+                    : dbConnected === true
+                    ? "text-slate-500"
+                    : "text-amber-600"
+                }
+              >
+                {dbConnected === false
+                  ? "Database Supabase Terputus / Di-pause"
+                  : dbConnected === true
+                  ? "Supabase Cloud Aktif"
+                  : "Memeriksa koneksi database..."}
+              </span>
             </div>
           </div>
         </div>
@@ -1115,6 +1147,36 @@ export default function AdminPage() {
 
         {/* Content Area */}
         <main className="md:col-span-9 bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-xs">
+          {dbConnected === false && (
+            <div className="mb-6 p-4 rounded-2xl bg-red-50 border border-red-200 text-red-900 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs sm:text-sm font-bold text-red-700">
+                  Peringatan: Database Supabase Sedang Offline / Di-pause
+                </p>
+                <div className="flex items-center gap-2">
+                  <a
+                    href="https://supabase.com/dashboard/project/onlbginwahcjjoqqkpwo"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors"
+                  >
+                    Buka Supabase Dashboard
+                  </a>
+                  <button
+                    onClick={() => refreshPortfolio()}
+                    className="px-3 py-1.5 rounded-xl bg-white hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold cursor-pointer transition-colors"
+                  >
+                    Cek Ulang Koneksi
+                  </button>
+                </div>
+              </div>
+              <p className="text-xs text-red-700/90 leading-relaxed">
+                Perubahan tidak akan bisa disimpan sebelum project Supabase diaktifkan kembali (klik{" "}
+                <strong>Restore project</strong> di Supabase Dashboard).
+                {dbError ? ` Detail: ${dbError}` : ""}
+              </p>
+            </div>
+          )}
           
           {/* ========================================================= */}
           {/* TAB 1: PROFIL & HERO */}
@@ -1218,7 +1280,7 @@ export default function AdminPage() {
                         onChange={(e) => {
                           if (e.target.files?.[0]) {
                             handleUpload(e.target.files[0], (url) => {
-                              setProfileForm({ ...profileForm, resume_url: url });
+                              setProfileForm((prev) => ({ ...prev, resume_url: url }));
                             });
                           }
                         }}
@@ -1255,7 +1317,7 @@ export default function AdminPage() {
                           onChange={(e) => {
                             if (e.target.files?.[0]) {
                               handleUpload(e.target.files[0], (url) => {
-                                setProfileForm({ ...profileForm, avatar_url: url });
+                                setProfileForm((prev) => ({ ...prev, avatar_url: url }));
                               });
                             }
                           }}
@@ -1706,7 +1768,7 @@ export default function AdminPage() {
                             onChange={(e) => {
                               if (e.target.files?.[0]) {
                                 handleUpload(e.target.files[0], (url) => {
-                                  setEditingProject({ ...editingProject, image: url });
+                                  setEditingProject((prev) => (prev ? { ...prev, image: url } : prev));
                                 });
                               }
                             }}
@@ -2205,7 +2267,7 @@ export default function AdminPage() {
                             onChange={(e) => {
                               if (e.target.files?.[0]) {
                                 handleUpload(e.target.files[0], (url) => {
-                                  setEditingCert({ ...editingCert, image: url });
+                                  setEditingCert((prev) => (prev ? { ...prev, image: url } : prev));
                                 });
                               }
                             }}

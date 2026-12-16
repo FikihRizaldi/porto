@@ -341,25 +341,38 @@ const defaultPortfolio: PortfolioData = {
   },
 };
 
+interface PersistResult {
+  ok: boolean;
+  error?: string;
+}
+
 interface PortfolioContextType {
   data: PortfolioData;
   isLoading: boolean;
+  dbConnected: boolean | null;
+  dbError: string | null;
   refreshPortfolio: () => Promise<void>;
   updatePortfolioLocally: (newData: PortfolioData) => void;
+  persistPortfolio: (newData: PortfolioData, token?: string) => Promise<PersistResult>;
 }
 
 const PortfolioContext = createContext<PortfolioContextType>({
   data: defaultPortfolio,
   isLoading: false,
+  dbConnected: null,
+  dbError: null,
   refreshPortfolio: async () => {},
   updatePortfolioLocally: () => {},
+  persistPortfolio: async () => ({ ok: false, error: "Context not ready" }),
 });
 
 export function PortfolioProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<PortfolioData>(defaultPortfolio);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [dbConnected, setDbConnected] = useState<boolean | null>(null);
+  const [dbError, setDbError] = useState<string | null>(null);
 
-  // Initialize from localStorage if present
+  // Initialize from localStorage cache for instant first paint
   useEffect(() => {
     try {
       const saved = localStorage.getItem("fikih_portfolio_data");
@@ -381,16 +394,53 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     try {
       localStorage.setItem("fikih_portfolio_data", JSON.stringify(dataWithTimestamp));
     } catch (e) {}
-
-    // Proactively sync to server
-    try {
-      fetch("/api/backend/portfolio", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(dataWithTimestamp),
-      }).catch(() => {});
-    } catch (e) {}
   }, []);
+
+  const persistPortfolio = useCallback(
+    async (newData: PortfolioData, token?: string): Promise<PersistResult> => {
+      try {
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        if (token) {
+          headers.Authorization = `Bearer ${token}`;
+        }
+
+        const res = await fetch("/api/backend/portfolio", {
+          method: "PUT",
+          headers,
+          body: JSON.stringify(newData),
+        });
+
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const errMsg =
+            json?.error || `Gagal menyimpan ke database Supabase (HTTP ${res.status}).`;
+          setDbConnected(false);
+          setDbError(errMsg);
+          return { ok: false, error: errMsg };
+        }
+
+        const savedData =
+          json?.data && json.data.profile
+            ? json.data
+            : { ...newData, _lastUpdated: Date.now() };
+
+        setData(savedData);
+        setDbConnected(true);
+        setDbError(null);
+        try {
+          localStorage.setItem("fikih_portfolio_data", JSON.stringify(savedData));
+        } catch (e) {}
+
+        return { ok: true };
+      } catch (err: any) {
+        const errMsg = err?.message || "Gagal menghubungi server saat menyimpan data.";
+        setDbConnected(false);
+        setDbError(errMsg);
+        return { ok: false, error: errMsg };
+      }
+    },
+    []
+  );
 
   const fetchPortfolio = useCallback(async () => {
     let localData: any = null;
@@ -404,39 +454,41 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     try {
       const res = await fetch("/api/backend/portfolio", { cache: "no-store" });
       if (res.ok) {
+        const source = res.headers.get("X-Portfolio-Source");
+        const errHeader = res.headers.get("X-Db-Error");
         const json = await res.json();
-        if (json && json.profile) {
-          // Hanya timpa data lokal JIKA data dari server lebih baru atau jika lokal belum punya timestamp edit
-          const serverTime = (json as any)._lastUpdated || 0;
-          const localTime = localData?._lastUpdated || 0;
 
-          if (serverTime >= localTime && serverTime > 0) {
-            setData(json);
-            try {
-              localStorage.setItem("fikih_portfolio_data", JSON.stringify(json));
-            } catch (e) {}
-          } else if (localData && localData.profile) {
-            // Data lokal pengguna lebih baru daripada data server (server baru saja cold-restart)
-            // Pertahankan data lokal dan kirim balik ke server agar server terupdate!
-            setData(localData);
-            try {
-              fetch("/api/backend/portfolio", {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(localData),
-              }).catch(() => {});
-            } catch (e) {}
-          } else {
-            setData(json);
-            try {
-              localStorage.setItem("fikih_portfolio_data", JSON.stringify(json));
-            } catch (e) {}
-          }
+        if (source === "supabase" && json && json.profile) {
+          // Supabase aktif — jadikan sumber kebenaran tunggal
+          setDbConnected(true);
+          setDbError(null);
+          setData(json);
+          try {
+            localStorage.setItem("fikih_portfolio_data", JSON.stringify(json));
+          } catch (e) {}
           setIsLoading(false);
           return;
         }
+
+        // Supabase tidak bisa dijangkau / di-pause — tampilkan fallback read-only, JANGAN overwrite server
+        setDbConnected(false);
+        setDbError(
+          errHeader ||
+            "Database Supabase tidak dapat dijangkau (kemungkinan di-pause karena tidak aktif)."
+        );
+
+        if (localData && localData.profile) {
+          setData(localData);
+        } else if (json && json.profile) {
+          setData(json);
+        }
+        setIsLoading(false);
+        return;
       }
-    } catch (err) {}
+    } catch (err: any) {
+      setDbConnected(false);
+      setDbError(err?.message || "Gagal terhubung ke server.");
+    }
 
     // Fallback to localStorage if fetch fails
     if (localData && localData.profile) {
@@ -454,8 +506,11 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       value={{
         data,
         isLoading,
+        dbConnected,
+        dbError,
         refreshPortfolio: fetchPortfolio,
         updatePortfolioLocally,
+        persistPortfolio,
       }}
     >
       {children}

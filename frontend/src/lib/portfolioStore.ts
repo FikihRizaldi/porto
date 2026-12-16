@@ -355,8 +355,16 @@ declare global {
   var __portfolioCache: PortfolioData | undefined;
 }
 
-export async function getPortfolioData(): Promise<PortfolioData> {
-  // 1. Coba ambil dari Supabase cloud (sumber kebenaran permanen)
+export interface PortfolioDataWithMeta {
+  data: PortfolioData;
+  source: "supabase" | "cache" | "file" | "default";
+  dbError?: string;
+}
+
+export async function getPortfolioDataWithMeta(): Promise<PortfolioDataWithMeta> {
+  let dbError: string | undefined;
+
+  // 1. Ambil dari Supabase cloud (sumber kebenaran permanen)
   try {
     const { data, error } = await supabase
       .from("portfolio_data")
@@ -366,13 +374,24 @@ export async function getPortfolioData(): Promise<PortfolioData> {
 
     if (!error && data && data.content && data.content.profile) {
       globalThis.__portfolioCache = data.content as PortfolioData;
-      return data.content as PortfolioData;
+      return { data: data.content as PortfolioData, source: "supabase" };
     }
-  } catch (err) {}
 
-  // 2. Cache in-memory
+    if (error?.code === "PGRST116") {
+      // Koneksi Supabase aktif, namun baris 'main' belum ada
+      return { data: defaultPortfolio, source: "supabase" };
+    }
+
+    if (error) {
+      dbError = error.message || "Gagal membaca data dari Supabase";
+    }
+  } catch (err: any) {
+    dbError = err?.message || "Tidak dapat terhubung ke Supabase";
+  }
+
+  // 2. Cache in-memory (fallback read-only saat DB tidak bisa dijangkau)
   if (globalThis.__portfolioCache) {
-    return globalThis.__portfolioCache;
+    return { data: globalThis.__portfolioCache, source: "cache", dbError };
   }
 
   // 3. Fallback file lokal
@@ -383,36 +402,45 @@ export async function getPortfolioData(): Promise<PortfolioData> {
       const parsed = JSON.parse(raw);
       if (parsed && parsed.profile) {
         globalThis.__portfolioCache = parsed;
-        return parsed;
+        return { data: parsed, source: "file", dbError };
       }
     } catch (e) {}
   }
 
   // 4. Default portfolio
-  globalThis.__portfolioCache = defaultPortfolio;
-  return defaultPortfolio;
+  return { data: defaultPortfolio, source: "default", dbError };
 }
 
-export async function savePortfolioData(data: PortfolioData): Promise<void> {
-  const dataWithTime = {
+export async function getPortfolioData(): Promise<PortfolioData> {
+  const result = await getPortfolioDataWithMeta();
+  return result.data;
+}
+
+export async function savePortfolioData(data: PortfolioData): Promise<PortfolioData> {
+  const dataWithTime: PortfolioData & { _lastUpdated: number } = {
     ...data,
-    _lastUpdated: (data as any)._lastUpdated || Date.now(),
+    _lastUpdated: Date.now(),
   };
 
-  // 1. Simpan ke cache in-memory
-  globalThis.__portfolioCache = dataWithTime as any;
+  // 1. Wajib simpan permanen ke Supabase Cloud terlebih dahulu
+  const { error } = await supabase
+    .from("portfolio_data")
+    .upsert({ id: "main", content: dataWithTime });
 
-  // 2. Simpan ke file lokal/tmp
+  if (error) {
+    throw new Error(
+      `Gagal menyimpan ke Supabase Cloud (${error.message}). Pastikan project Supabase aktif dan tidak di-pause.`
+    );
+  }
+
+  // 2. Setelah Supabase sukses, perbarui cache in-memory & file lokal/tmp
+  globalThis.__portfolioCache = dataWithTime;
+
   const filePath = getStoragePath();
   try {
     fs.writeFileSync(filePath, JSON.stringify(dataWithTime, null, 2), "utf-8");
   } catch (e) {}
 
-  // 3. Simpan permanen ke Supabase Cloud
-  try {
-    await supabase
-      .from("portfolio_data")
-      .upsert({ id: "main", content: dataWithTime });
-  } catch (err) {}
+  return dataWithTime;
 }
 
