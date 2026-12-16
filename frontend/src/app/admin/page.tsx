@@ -1683,7 +1683,7 @@ export default function AdminPage() {
                 <div>
                   <h3 className="text-xl font-bold text-slate-900">Kelola Proyek</h3>
                   <p className="text-xs text-slate-500">
-                    Pisahkan antara <strong>Project Utama</strong> (kartu besar vertikal) dan{" "}
+                    Pisahkan antara <strong>Project Utama</strong> (grid 2 kolom) dan{" "}
                     <strong>Other Project</strong> (slider geser horizontal).
                   </p>
                 </div>
@@ -1744,7 +1744,7 @@ export default function AdminPage() {
                       >
                         <div className="text-xs font-bold">Project Utama</div>
                         <div className="text-[11px] opacity-80">
-                          Tampil besar di bagian atas (sorotan utama)
+                          Tampil di grid 2 kolom bagian atas (sorotan utama)
                         </div>
                       </button>
                       <button

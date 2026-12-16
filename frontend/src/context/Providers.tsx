@@ -37,6 +37,9 @@ const translations = {
     "work.otherSubtitle": "Geser ke samping untuk melihat eksplorasi dan proyek lainnya.",
     "work.role": "Peran",
     "work.detail": "Lihat Detail",
+    "work.showMore": "Lihat Semua Proyek Utama",
+    "work.showLess": "Tampilkan Lebih Sedikit",
+    "work.moreSuffix": "lainnya",
 
     "skills.badge": "Capabilities & Toolkit",
     "skills.title": "Keahlian Teknis & Alat Kerja",
@@ -86,6 +89,9 @@ const translations = {
     "work.otherSubtitle": "Swipe or use the arrows to browse additional projects.",
     "work.role": "Role",
     "work.detail": "View Detail",
+    "work.showMore": "Show All Featured Projects",
+    "work.showLess": "Show Less",
+    "work.moreSuffix": "more",
 
     "skills.badge": "Capabilities & Toolkit",
     "skills.title": "Technical Skills & Technologies",

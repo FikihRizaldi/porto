@@ -78,11 +78,13 @@ function ProjectCard({
   index,
   roleLabel,
   detailLabel,
+  isSingle,
 }: {
   project: Project;
   index: number;
   roleLabel: string;
   detailLabel: string;
+  isSingle?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -95,26 +97,47 @@ function ProjectCard({
           observer.disconnect();
         }
       },
-      { threshold: 0.15 }
+      { threshold: 0.1 }
     );
     if (ref.current) observer.observe(ref.current);
     return () => observer.disconnect();
   }, []);
 
+  const tags = project.tags || [];
+  const visibleTags = tags.slice(0, 6);
+  const extraCount = tags.length - visibleTags.length;
+
   return (
     <article
       ref={ref}
-      className={`group bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl p-5 sm:p-8 lg:p-10 shadow-xs hover:shadow-xl hover:shadow-indigo-500/5 hover:border-indigo-200 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-        visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
-      }`}
-      style={{ transitionDelay: `${index * 80}ms` }}
+      className={`group bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-xs hover:shadow-xl hover:shadow-indigo-500/5 hover:border-indigo-200 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] flex flex-col h-full ${
+        isSingle ? "md:col-span-2" : ""
+      } ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}
+      style={{ transitionDelay: `${(index % 4) * 70}ms` }}
     >
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-center">
-        {/* Left Information */}
-        <div className="lg:col-span-6 flex flex-col justify-between h-full order-2 lg:order-1">
+      <div className={isSingle ? "grid grid-cols-1 lg:grid-cols-12 gap-6 items-center h-full" : "flex flex-col h-full"}>
+        {/* Preview Image Mockup */}
+        <div className={isSingle ? "lg:col-span-6 order-1 lg:order-2" : "mb-4 sm:mb-5"}>
+          <div className="relative aspect-[16/10] w-full rounded-xl sm:rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/80 shadow-inner group/img">
+            <Image
+              src={project.image || "/Simo.png"}
+              alt={project.title}
+              fill
+              sizes={isSingle ? "(max-width: 1024px) 100vw, 50vw" : "(max-width: 768px) 100vw, 50vw"}
+              className="object-cover object-top transition-transform duration-700 ease-out group-hover/img:scale-105"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-900/15 via-transparent to-transparent pointer-events-none" />
+            <span className="absolute top-3 left-3 text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-slate-900/75 text-white backdrop-blur-md">
+              {String(index + 1).padStart(2, "0")}
+            </span>
+          </div>
+        </div>
+
+        {/* Information */}
+        <div className={isSingle ? "lg:col-span-6 flex flex-col justify-between h-full order-2 lg:order-1" : "flex flex-col flex-1"}>
           <div>
             {/* Meta header */}
-            <div className="flex flex-wrap items-center gap-2 mb-2.5 sm:mb-3">
+            <div className="flex flex-wrap items-center gap-2 mb-2.5">
               <span className="text-[11px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 rounded-full">
                 {project.category}
               </span>
@@ -123,38 +146,43 @@ function ProjectCard({
             </div>
 
             {/* Title */}
-            <h3 className="text-xl sm:text-3xl font-bold text-slate-900 group-hover:text-indigo-600 transition-colors leading-tight mb-2 tracking-tight">
+            <h3 className="text-lg sm:text-2xl font-bold text-slate-900 group-hover:text-indigo-600 transition-colors leading-snug mb-1.5 tracking-tight line-clamp-2">
               {project.title}
             </h3>
 
             {/* Role indicator */}
-            <div className="text-xs font-semibold text-slate-500 mb-3 sm:mb-4 flex items-center gap-1.5">
+            <div className="text-xs font-semibold text-slate-500 mb-3 flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
-              <span>
+              <span className="truncate">
                 {roleLabel}: <span className="text-slate-800">{project.role}</span>
               </span>
             </div>
 
             {/* Description */}
-            <p className="text-sm sm:text-base text-slate-600 leading-relaxed mb-5 sm:mb-6">
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4 line-clamp-3">
               {project.desc}
             </p>
 
             {/* Technology Tags */}
-            <div className="flex flex-wrap gap-1.5 mb-5 sm:mb-8">
-              {(project.tags || []).map((tag) => (
+            <div className="flex flex-wrap gap-1.5 mb-5">
+              {visibleTags.map((tag) => (
                 <span
                   key={tag}
-                  className="text-[11px] sm:text-xs px-2.5 sm:px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-medium border border-slate-200/60"
+                  className="text-[11px] px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-medium border border-slate-200/60"
                 >
                   {tag}
                 </span>
               ))}
+              {extraCount > 0 && (
+                <span className="text-[11px] px-2.5 py-1 rounded-full bg-slate-50 text-slate-500 font-medium border border-slate-200/60">
+                  +{extraCount}
+                </span>
+              )}
             </div>
           </div>
 
           {/* Action Links */}
-          <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-slate-100">
+          <div className="mt-auto flex flex-wrap items-center gap-2.5 pt-3.5 border-t border-slate-100">
             {project.github && (
               <a
                 href={project.github}
@@ -182,20 +210,6 @@ function ProjectCard({
                 </svg>
               </a>
             )}
-          </div>
-        </div>
-
-        {/* Right Preview Image Mockup */}
-        <div className="lg:col-span-6 order-1 lg:order-2">
-          <div className="relative aspect-[16/10] w-full rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/80 shadow-inner group/img">
-            <Image
-              src={project.image || "/Simo.png"}
-              alt={project.title}
-              fill
-              sizes="(max-width: 1024px) 100vw, 50vw"
-              className="object-cover object-top transition-transform duration-700 ease-out group-hover/img:scale-105"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-900/15 via-transparent to-transparent pointer-events-none" />
           </div>
         </div>
       </div>
@@ -328,6 +342,9 @@ export default function Portfolio() {
   const displayProjects =
     data.projects && data.projects.length > 0 ? data.projects : defaultFallbackProjects;
 
+  const INITIAL_MAIN_LIMIT = 4;
+  const [showAllMain, setShowAllMain] = useState(false);
+
   // Pisahkan Project Utama vs Other Projects:
   // Jika belum ada proyek yang diatur flag `featured`-nya (data lama), 2 proyek teratas jadi Project Utama, sisanya Other Projects.
   const hasExplicitFeatured = displayProjects.some((p) => typeof p.featured === "boolean");
@@ -337,6 +354,12 @@ export default function Portfolio() {
   const otherProjects = hasExplicitFeatured
     ? displayProjects.filter((p) => p.featured !== true)
     : displayProjects.slice(2);
+
+  const hasMoreMain = mainProjects.length > INITIAL_MAIN_LIMIT;
+  const visibleMainProjects = showAllMain
+    ? mainProjects
+    : mainProjects.slice(0, INITIAL_MAIN_LIMIT);
+  const hiddenMainCount = mainProjects.length - INITIAL_MAIN_LIMIT;
 
   // Horizontal Slider Refs & State
   const sliderRef = useRef<HTMLDivElement>(null);
@@ -451,18 +474,46 @@ export default function Portfolio() {
           </p>
         </div>
 
-        {/* Main / Featured Projects Stack */}
+        {/* Main / Featured Projects — 2-Column Grid + Show More Toggle (> 4) */}
         {mainProjects.length > 0 && (
-          <div className="space-y-6 sm:space-y-10">
-            {mainProjects.map((project, i) => (
-              <ProjectCard
-                key={project.id || project.title}
-                project={project}
-                index={i}
-                roleLabel={roleLabel}
-                detailLabel={detailLabel}
-              />
-            ))}
+          <div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-7">
+              {visibleMainProjects.map((project, i) => (
+                <ProjectCard
+                  key={project.id || project.title}
+                  project={project}
+                  index={i}
+                  roleLabel={roleLabel}
+                  detailLabel={detailLabel}
+                  isSingle={visibleMainProjects.length === 1}
+                />
+              ))}
+            </div>
+
+            {hasMoreMain && (
+              <div className="mt-8 sm:mt-10 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setShowAllMain((prev) => !prev)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 text-xs sm:text-sm font-semibold shadow-2xs transition-all cursor-pointer active:scale-95"
+                >
+                  <span>
+                    {showAllMain
+                      ? t("work.showLess")
+                      : `${t("work.showMore")} (+${hiddenMainCount} ${t("work.moreSuffix")})`}
+                  </span>
+                  <svg
+                    className={`w-4 h-4 transition-transform duration-300 ${showAllMain ? "rotate-180" : ""}`}
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                  </svg>
+                </button>
+              </div>
+            )}
           </div>
         )}
 
