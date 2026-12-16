@@ -49,6 +49,7 @@ export interface SkillCategory {
 export interface ExperienceGalleryItem {
   url: string;
   caption?: string;
+  description?: string;
 }
 
 export interface ExperienceItem {

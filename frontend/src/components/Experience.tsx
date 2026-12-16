@@ -110,23 +110,31 @@ function getValidGallery(item: ExperienceItem): ExperienceGalleryItem[] {
   return item.gallery
     .map((entry: any) =>
       typeof entry === "string"
-        ? { url: entry.trim(), caption: "" }
-        : { url: (entry?.url || "").trim(), caption: (entry?.caption || "").trim() }
+        ? { url: entry.trim(), caption: "", description: "" }
+        : {
+            url: (entry?.url || "").trim(),
+            caption: (entry?.caption || "").trim(),
+            description: (entry?.description || "").trim(),
+          }
     )
     .filter((entry) => Boolean(entry.url));
 }
 
+const POLAROID_TILTS = [
+  "-rotate-[1.4deg] hover:rotate-0",
+  "rotate-[1.3deg] hover:rotate-0",
+  "-rotate-[0.9deg] hover:rotate-0",
+  "rotate-[1.6deg] hover:rotate-0",
+  "-rotate-[1.2deg] hover:rotate-0",
+];
+
 function ExperienceGalleryStrip({
   photos,
   titleLabel,
-  photosLabel,
-  hintLabel,
   onSelectPhoto,
 }: {
   photos: ExperienceGalleryItem[];
   titleLabel: string;
-  photosLabel: string;
-  hintLabel: string;
   onSelectPhoto: (index: number) => void;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -156,7 +164,7 @@ function ExperienceGalleryStrip({
     const el = trackRef.current;
     if (!el) return;
     const first = el.firstElementChild as HTMLElement | null;
-    const step = first ? first.offsetWidth + 14 : 250;
+    const step = first ? first.offsetWidth + 16 : 185;
     el.scrollBy({ left: dir === "left" ? -step : step, behavior: "smooth" });
   };
 
@@ -189,16 +197,20 @@ function ExperienceGalleryStrip({
   };
 
   return (
-    <div className="mt-5 pt-4 border-t border-slate-100">
-      <div className="flex items-center justify-between gap-2 mb-3.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+    <div className="mt-5 pt-4 border-t border-slate-100 relative">
+      {/* Subtle editorial header */}
+      <div className="flex items-center justify-between gap-3 mb-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="font-mono text-[10px] font-bold tracking-[0.18em] uppercase text-indigo-600">
+            FIELD NOTES
+          </span>
+          <span className="h-px w-5 bg-slate-300 shrink-0" />
+          <span className="text-[11px] font-semibold text-slate-600 truncate">
             {titleLabel}
           </span>
-          <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/80">
-            {photos.length} {photosLabel}
+          <span className="font-mono text-[10px] text-slate-400 shrink-0">
+            ({String(photos.length).padStart(2, "0")})
           </span>
-          <span className="hidden sm:inline text-[11px] text-slate-400">· {hintLabel}</span>
         </div>
 
         {(canLeft || canRight) && (
@@ -208,7 +220,7 @@ function ExperienceGalleryStrip({
               onClick={() => scrollTrack("left")}
               disabled={!canLeft}
               aria-label="Foto sebelumnya"
-              className="w-7 h-7 rounded-full border border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600 text-slate-600 flex items-center justify-center transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+              className="w-7 h-7 rounded-full border border-slate-200/90 bg-white/90 hover:border-indigo-400 hover:text-indigo-600 text-slate-600 flex items-center justify-center shadow-2xs transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
             >
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
@@ -219,7 +231,7 @@ function ExperienceGalleryStrip({
               onClick={() => scrollTrack("right")}
               disabled={!canRight}
               aria-label="Foto berikutnya"
-              className="w-7 h-7 rounded-full border border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600 text-slate-600 flex items-center justify-center transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+              className="w-7 h-7 rounded-full border border-slate-200/90 bg-white/90 hover:border-indigo-400 hover:text-indigo-600 text-slate-600 flex items-center justify-center shadow-2xs transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
             >
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
@@ -229,6 +241,7 @@ function ExperienceGalleryStrip({
         )}
       </div>
 
+      {/* Tactile Mini-Polaroid Scrapbook Ribbon */}
       <div
         ref={trackRef}
         onScroll={checkScroll}
@@ -236,48 +249,51 @@ function ExperienceGalleryStrip({
         onMouseMove={handleMouseMove}
         onMouseUp={stopDragging}
         onMouseLeave={stopDragging}
-        className={`flex items-stretch gap-3.5 overflow-x-auto pb-1.5 pt-0.5 no-scrollbar touch-pan-x [-webkit-overflow-scrolling:touch] ${
+        className={`flex items-stretch gap-3.5 sm:gap-4 overflow-x-auto py-2.5 px-1 no-scrollbar touch-pan-x [-webkit-overflow-scrolling:touch] ${
           isDragging ? "cursor-grabbing snap-none" : "cursor-grab snap-x snap-mandatory"
         }`}
       >
-        {photos.map((photo, photoIdx) => (
-          <button
-            key={`${photo.url}-${photoIdx}`}
-            type="button"
-            onClick={() => {
-              if (!wasDraggedRef.current) onSelectPhoto(photoIdx);
-            }}
-            className="group/photo w-[72vw] max-w-[250px] sm:w-[232px] shrink-0 snap-start rounded-2xl p-1.5 bg-[#FAF9F6] border border-slate-200/90 hover:border-indigo-300 hover:bg-white hover:shadow-lg hover:shadow-indigo-500/5 hover:-translate-y-0.5 transition-all duration-300 text-left cursor-pointer flex flex-col select-none"
-          >
-            <div className="relative aspect-[4/3] w-full rounded-xl bg-slate-100 overflow-hidden">
-              <Image
-                src={photo.url}
-                alt={photo.caption || `Dokumentasi kegiatan ${photoIdx + 1}`}
-                fill
-                draggable={false}
-                sizes="(max-width: 640px) 72vw, 232px"
-                className="object-cover transition-transform duration-500 ease-out group-hover/photo:scale-105 pointer-events-none"
+        {photos.map((photo, photoIdx) => {
+          const tiltClass = POLAROID_TILTS[photoIdx % POLAROID_TILTS.length];
+          return (
+            <button
+              key={`${photo.url}-${photoIdx}`}
+              type="button"
+              onClick={() => {
+                if (!wasDraggedRef.current) onSelectPhoto(photoIdx);
+              }}
+              className={`group/photo relative w-[52vw] max-w-[172px] sm:w-[164px] shrink-0 snap-start bg-white p-1.5 pb-2 rounded-lg shadow-[0_6px_18px_rgba(15,23,42,0.08)] ring-1 ring-slate-900/5 hover:shadow-[0_12px_28px_rgba(79,70,229,0.14)] hover:ring-indigo-300/80 hover:-translate-y-1 transition-all duration-300 text-left cursor-pointer flex flex-col select-none ${tiltClass}`}
+            >
+              {/* Translucent minimalist masking tape accent at top center */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-1.5 left-1/2 -translate-x-1/2 w-8 h-2.5 bg-indigo-200/60 backdrop-blur-[1px] -rotate-2 rounded-[2px] border border-white/60 shadow-2xs z-10"
               />
-              <span className="absolute top-2 left-2 text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-900/70 text-white backdrop-blur-sm">
-                {String(photoIdx + 1).padStart(2, "0")}
-              </span>
-              <div className="absolute inset-0 bg-slate-900/0 group-hover/photo:bg-slate-900/15 transition-colors flex items-center justify-center">
-                <span className="opacity-0 group-hover/photo:opacity-100 scale-90 group-hover/photo:scale-100 transition-all w-8 h-8 rounded-full bg-white/95 text-slate-900 flex items-center justify-center shadow-md">
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
-                  </svg>
+
+              {/* Clean unobstructed photo frame */}
+              <div className="relative aspect-[4/3] w-full rounded-md bg-slate-100 overflow-hidden">
+                <Image
+                  src={photo.url}
+                  alt={photo.caption || `Dokumentasi kegiatan ${photoIdx + 1}`}
+                  fill
+                  draggable={false}
+                  sizes="(max-width: 640px) 52vw, 164px"
+                  className="object-cover transition-transform duration-500 ease-out group-hover/photo:scale-105 pointer-events-none"
+                />
+              </div>
+
+              {/* Polaroid bottom chin: handwritten caption + archival number */}
+              <div className="mt-1.5 px-0.5 flex items-end justify-between gap-1.5">
+                <p className="font-handwritten text-[14px] sm:text-[15px] text-slate-800 leading-[1.15] line-clamp-2">
+                  {photo.caption || `Dokumentasi #${photoIdx + 1}`}
+                </p>
+                <span className="font-mono text-[8px] font-bold text-slate-400 shrink-0 pb-0.5">
+                  {String(photoIdx + 1).padStart(2, "0")}
                 </span>
               </div>
-            </div>
-            {photo.caption && (
-              <div className="px-2 pt-2 pb-1 flex-1">
-                <p className="text-[11px] font-medium text-slate-700 line-clamp-2 leading-snug">
-                  {photo.caption}
-                </p>
-              </div>
-            )}
-          </button>
-        ))}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -290,7 +306,12 @@ export default function Experience() {
   const displayCerts = (data.certificates && data.certificates.length > 0 ? data.certificates : certificates) as Cert[];
   const [selectedCert, setSelectedCert] = useState<Cert | null>(null);
   const [selectedGallery, setSelectedGallery] = useState<GalleryModalState | null>(null);
+  const [isZoomed, setIsZoomed] = useState<boolean>(false);
   const touchStartXRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setIsZoomed(false);
+  }, [selectedGallery?.index, selectedGallery?.role]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -438,8 +459,6 @@ export default function Experience() {
                       <ExperienceGalleryStrip
                         photos={gallery}
                         titleLabel={t("exp.galleryTitle")}
-                        photosLabel={t("exp.galleryPhotos")}
-                        hintLabel={t("exp.galleryHint")}
                         onSelectPhoto={openGalleryAt}
                       />
                     )}
@@ -515,7 +534,7 @@ export default function Experience() {
         </div>
       </div>
 
-      {/* Bespoke Editorial Archival Lightbox — Frameless Frosted Canvas + Warm Gallery Print Mat + Floating Filmstrip Dock */}
+      {/* Editorial Warm-Paper Magazine Spread Viewer — Bukan modal hitam standar */}
       {selectedGallery && selectedGallery.photos[selectedGallery.index] && (
         <div
           role="dialog"
@@ -524,197 +543,211 @@ export default function Experience() {
           onClick={() => setSelectedGallery(null)}
           onTouchStart={handleGalleryTouchStart}
           onTouchEnd={handleGalleryTouchEnd}
-          className="fixed inset-0 z-70 bg-[#0B0F19]/90 backdrop-blur-2xl flex flex-col justify-between p-4 sm:p-7 select-none"
+          className="fixed inset-0 z-70 bg-[#FAF9F6]/94 backdrop-blur-2xl overflow-y-auto select-none"
         >
-          {/* Floating Minimal Top Bar */}
           <div
             onClick={(e) => e.stopPropagation()}
-            className="max-w-5xl w-full mx-auto flex items-center justify-between gap-3"
+            className="min-h-full max-w-6xl mx-auto px-4 sm:px-8 py-5 sm:py-8 flex flex-col justify-between gap-6"
           >
-            <div className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-white/10 border border-white/15 backdrop-blur-md text-white min-w-0">
-              <span className="w-2 h-2 rounded-full bg-indigo-400 shrink-0" />
-              <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-200 truncate">
-                {selectedGallery.organization}
-              </span>
-              <span className="hidden sm:inline text-white/30">/</span>
-              <span className="hidden sm:inline text-xs text-white/75 truncate">
-                {selectedGallery.period}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              {selectedGallery.photos.length > 1 && (
-                <span className="px-3 py-1.5 rounded-full bg-white/10 border border-white/15 font-mono text-[11px] font-semibold text-white/85">
-                  {String(selectedGallery.index + 1).padStart(2, "0")} /{" "}
-                  {String(selectedGallery.photos.length).padStart(2, "0")}
+            {/* Top Minimal Editorial Line */}
+            <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-200/90">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="font-mono text-[11px] font-bold tracking-widest uppercase text-indigo-600 shrink-0">
+                  ARCHIVE // {String(selectedGallery.index + 1).padStart(2, "0")}
                 </span>
-              )}
+                <span className="h-3.5 w-px bg-slate-300 shrink-0" />
+                <span className="text-xs font-semibold text-slate-600 truncate">
+                  {selectedGallery.organization}
+                </span>
+              </div>
+
               <button
                 type="button"
                 onClick={() => setSelectedGallery(null)}
-                aria-label="Tutup galeri"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-semibold transition-all cursor-pointer active:scale-95"
+                aria-label="Tutup pratinjau"
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900 hover:bg-indigo-600 text-white text-xs font-semibold transition-all cursor-pointer active:scale-95 shrink-0"
               >
-                <span className="hidden sm:inline font-mono text-[10px] text-white/70">ESC</span>
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
+                <span>Kembali</span>
+                <span className="hidden sm:inline font-mono text-[10px] text-white/65 border-l border-white/20 pl-2">
+                  ESC
+                </span>
               </button>
             </div>
-          </div>
 
-          {/* Centerpiece Archival Print Frame + Side Glass Arrows */}
-          <div className="flex-1 flex items-center justify-center my-4 sm:my-6 relative max-w-5xl w-full mx-auto">
-            {selectedGallery.photos.length > 1 && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedGallery((prev) =>
-                    prev
-                      ? {
-                          ...prev,
-                          index: (prev.index - 1 + prev.photos.length) % prev.photos.length,
-                        }
-                      : prev
-                  );
-                }}
-                aria-label="Foto sebelumnya"
-                className="hidden md:flex w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white items-center justify-center backdrop-blur-md transition-all hover:scale-105 active:scale-95 cursor-pointer shrink-0 mr-5"
-              >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-                </svg>
-              </button>
-            )}
+            {/* Main Split Magazine Spread (Photo 7 cols | Editorial Placard & Contact Sheet 5 cols) */}
+            <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+              {/* Left: Frameless High-Impact Photo Stage with Click-to-Zoom */}
+              <div className="lg:col-span-7 xl:col-span-8">
+                <div
+                  onClick={() => setIsZoomed((z) => !z)}
+                  title={isZoomed ? "Klik untuk perkecil" : "Klik untuk zoom detail"}
+                  className={`relative w-full aspect-[16/10] max-h-[65vh] rounded-3xl overflow-hidden bg-slate-900/5 border border-slate-200/90 shadow-[0_24px_70px_rgba(15,23,42,0.12)] transition-all ${
+                    isZoomed ? "cursor-zoom-out" : "cursor-zoom-in"
+                  }`}
+                >
+                  <Image
+                    key={selectedGallery.photos[selectedGallery.index].url}
+                    src={selectedGallery.photos[selectedGallery.index].url}
+                    alt={
+                      selectedGallery.photos[selectedGallery.index].caption ||
+                      `${selectedGallery.role} - foto ${selectedGallery.index + 1}`
+                    }
+                    fill
+                    className={`object-contain transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                      isZoomed ? "scale-150" : "scale-100"
+                    }`}
+                    sizes="(max-width: 1024px) 95vw, 65vw"
+                  />
 
-            {/* Warm Ivory Exhibition Print Mat */}
-            <figure
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-3xl bg-[#FAF9F6] p-2.5 sm:p-4 pb-4 sm:pb-5 rounded-2xl sm:rounded-3xl shadow-[0_32px_90px_rgba(0,0,0,0.65)] ring-1 ring-white/20"
-            >
-              <div className="relative w-full aspect-[16/10] sm:aspect-[16/10] max-h-[60vh] rounded-xl sm:rounded-2xl overflow-hidden bg-slate-900/95">
-                <Image
-                  key={selectedGallery.photos[selectedGallery.index].url}
-                  src={selectedGallery.photos[selectedGallery.index].url}
-                  alt={
-                    selectedGallery.photos[selectedGallery.index].caption ||
-                    `${selectedGallery.role} - foto ${selectedGallery.index + 1}`
-                  }
-                  fill
-                  className="object-contain"
-                  sizes="(max-width: 1024px) 95vw, 820px"
-                />
-
-                {/* Mobile inline arrows inside frame */}
-                {selectedGallery.photos.length > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSelectedGallery((prev) =>
-                          prev
-                            ? {
-                                ...prev,
-                                index: (prev.index - 1 + prev.photos.length) % prev.photos.length,
-                              }
-                            : prev
-                        )
-                      }
-                      aria-label="Foto sebelumnya"
-                      className="md:hidden absolute left-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-slate-950/60 hover:bg-slate-950/80 text-white border border-white/20 backdrop-blur-md flex items-center justify-center active:scale-95 cursor-pointer"
-                    >
-                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-                      </svg>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSelectedGallery((prev) =>
-                          prev ? { ...prev, index: (prev.index + 1) % prev.photos.length } : prev
-                        )
-                      }
-                      aria-label="Foto berikutnya"
-                      className="md:hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-slate-950/60 hover:bg-slate-950/80 text-white border border-white/20 backdrop-blur-md flex items-center justify-center active:scale-95 cursor-pointer"
-                    >
-                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-                      </svg>
-                    </button>
-                  </>
-                )}
+                  {/* Subtle zoom status pill */}
+                  <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-slate-900/75 text-white text-[10px] font-mono backdrop-blur-md pointer-events-none">
+                    {isZoomed ? "1.5x · Klik untuk reset" : "Klik foto untuk zoom"}
+                  </div>
+                </div>
               </div>
 
-              {/* Archival Editorial Print Caption */}
-              <figcaption className="mt-3.5 sm:mt-4 px-1.5 flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="font-editorial-serif text-base sm:text-xl font-semibold text-slate-900 leading-snug">
+              {/* Right: Museum-Placard Editorial Info + Interactive Contact Sheet */}
+              <div className="lg:col-span-5 xl:col-span-4 min-w-0 flex flex-col justify-between gap-6">
+                <div className="space-y-4 sm:space-y-5">
+                  {/* Animated Progress Indicator */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-500">
+                      <span className="truncate">DOKUMENTASI KEGIATAN</span>
+                      <span className="font-bold text-slate-900 shrink-0">
+                        {String(selectedGallery.index + 1).padStart(2, "0")} /{" "}
+                        {String(selectedGallery.photos.length).padStart(2, "0")}
+                      </span>
+                    </div>
+                    <div className="h-[2px] w-full bg-slate-200 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-indigo-600 transition-all duration-300"
+                        style={{
+                          width: `${((selectedGallery.index + 1) / selectedGallery.photos.length) * 100}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Expressive Editorial Serif Caption */}
+                  <h3 className="font-editorial-serif text-2xl sm:text-3xl font-bold text-slate-900 leading-[1.2] tracking-tight">
                     {selectedGallery.photos[selectedGallery.index].caption ||
                       `${t("exp.galleryTitle")} — ${selectedGallery.organization}`}
-                  </p>
-                  <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 font-medium">
-                    {selectedGallery.role} · {selectedGallery.organization}
-                  </p>
+                  </h3>
+
+                  {/* Optional Activity Description (only rendered when filled) */}
+                  {selectedGallery.photos[selectedGallery.index].description && (
+                    <p className="text-sm sm:text-[15px] text-slate-600 leading-relaxed whitespace-pre-line">
+                      {selectedGallery.photos[selectedGallery.index].description}
+                    </p>
+                  )}
+
+                  {/* Minimal Placard Metadata */}
+                  <dl className="grid grid-cols-2 gap-3 pt-4 border-t border-slate-200/80 text-xs">
+                    <div>
+                      <dt className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                        Peran
+                      </dt>
+                      <dd className="font-semibold text-slate-800 mt-0.5">{selectedGallery.role}</dd>
+                    </div>
+                    <div>
+                      <dt className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                        Periode
+                      </dt>
+                      <dd className="font-semibold text-slate-800 mt-0.5">{selectedGallery.period}</dd>
+                    </div>
+                    <div className="col-span-2">
+                      <dt className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                        Instansi / Organisasi
+                      </dt>
+                      <dd className="font-semibold text-indigo-600 mt-0.5">
+                        {selectedGallery.organization}
+                      </dd>
+                    </div>
+                  </dl>
                 </div>
-                <span className="font-mono text-[10px] font-bold tracking-widest uppercase text-slate-400 pt-1 shrink-0">
-                  FIG. {String(selectedGallery.index + 1).padStart(2, "0")}
-                </span>
-              </figcaption>
-            </figure>
 
-            {selectedGallery.photos.length > 1 && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedGallery((prev) =>
-                    prev ? { ...prev, index: (prev.index + 1) % prev.photos.length } : prev
-                  );
-                }}
-                aria-label="Foto berikutnya"
-                className="hidden md:flex w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white items-center justify-center backdrop-blur-md transition-all hover:scale-105 active:scale-95 cursor-pointer shrink-0 ml-5"
-              >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-                </svg>
-              </button>
-            )}
-          </div>
+                {/* Contact Sheet Grid + Prev/Next Controls */}
+                {selectedGallery.photos.length > 1 && (
+                  <div className="space-y-3.5 pt-4 border-t border-slate-200/80">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                        Contact Sheet ({selectedGallery.photos.length})
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelectedGallery((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    index: (prev.index - 1 + prev.photos.length) % prev.photos.length,
+                                  }
+                                : prev
+                            )
+                          }
+                          aria-label="Foto sebelumnya"
+                          className="w-8 h-8 rounded-full border border-slate-300 bg-white hover:border-indigo-500 hover:text-indigo-600 text-slate-700 flex items-center justify-center transition-all cursor-pointer active:scale-95"
+                        >
+                          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelectedGallery((prev) =>
+                              prev ? { ...prev, index: (prev.index + 1) % prev.photos.length } : prev
+                            )
+                          }
+                          aria-label="Foto berikutnya"
+                          className="w-8 h-8 rounded-full border border-slate-300 bg-white hover:border-indigo-500 hover:text-indigo-600 text-slate-700 flex items-center justify-center transition-all cursor-pointer active:scale-95"
+                        >
+                          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
 
-          {/* Bottom Floating Filmstrip Dock */}
-          <div className="max-w-3xl w-full mx-auto flex justify-center">
-            {selectedGallery.photos.length > 1 ? (
-              <div
-                onClick={(e) => e.stopPropagation()}
-                className="inline-flex items-center gap-2 px-3 py-2 rounded-full bg-white/10 border border-white/15 backdrop-blur-xl max-w-full overflow-x-auto no-scrollbar shadow-xl"
-              >
-                {selectedGallery.photos.map((p, i) => {
-                  const isActive = i === selectedGallery.index;
-                  return (
-                    <button
-                      key={`${p.url}-dock-${i}`}
-                      type="button"
-                      onClick={() =>
-                        setSelectedGallery((prev) => (prev ? { ...prev, index: i } : prev))
-                      }
-                      aria-label={`Pilih foto ${i + 1}`}
-                      className={`relative w-12 h-8 sm:w-14 sm:h-9 rounded-full overflow-hidden shrink-0 transition-all duration-200 cursor-pointer ${
-                        isActive
-                          ? "ring-2 ring-white scale-105 opacity-100 shadow-md"
-                          : "opacity-50 hover:opacity-90"
-                      }`}
-                    >
-                      <Image src={p.url} alt={p.caption || `Foto ${i + 1}`} fill className="object-cover" sizes="56px" />
-                    </button>
-                  );
-                })}
+                    <div className="grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-4 gap-2 max-h-36 overflow-y-auto pr-1">
+                      {selectedGallery.photos.map((p, i) => {
+                        const isActive = i === selectedGallery.index;
+                        return (
+                          <button
+                            key={`${p.url}-sheet-${i}`}
+                            type="button"
+                            onClick={() =>
+                              setSelectedGallery((prev) => (prev ? { ...prev, index: i } : prev))
+                            }
+                            aria-label={`Pilih foto ${i + 1}`}
+                            className={`relative aspect-[4/3] rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
+                              isActive
+                                ? "border-indigo-600 ring-2 ring-indigo-600/20 opacity-100"
+                                : "border-transparent opacity-55 hover:opacity-100"
+                            }`}
+                          >
+                            <Image
+                              src={p.url}
+                              alt={p.caption || `Foto ${i + 1}`}
+                              fill
+                              className="object-cover"
+                              sizes="90px"
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
-            ) : (
-              <p className="text-[11px] font-medium text-white/45 tracking-wide">
-                Klik area luar atau tekan ESC untuk kembali
-              </p>
-            )}
+            </div>
+
+            {/* Subtle bottom keyboard/gesture legend */}
+            <div className="flex items-center justify-between text-[11px] text-slate-400 pt-3 border-t border-slate-200/70">
+              <span>Klik foto untuk zoom detail · Geser atau pakai panah keyboard</span>
+              <span className="font-mono hidden sm:inline">← / → / ESC</span>
+            </div>
           </div>
         </div>
       )}

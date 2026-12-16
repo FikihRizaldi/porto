@@ -645,7 +645,7 @@ export default function AdminPage() {
           prev
             ? {
                 ...prev,
-                gallery: [...(prev.gallery || []), { url: json.url, caption: "" }],
+                gallery: [...(prev.gallery || []), { url: json.url, caption: "", description: "" }],
               }
             : prev
         );
@@ -671,6 +671,7 @@ export default function AdminPage() {
         .map((g) => ({
           url: (g?.url || "").trim(),
           caption: (g?.caption || "").trim(),
+          description: (g?.description || "").trim(),
         }))
         .filter((g) => Boolean(g.url));
 
@@ -2341,7 +2342,7 @@ export default function AdminPage() {
                               prev
                                 ? {
                                     ...prev,
-                                    gallery: [...(prev.gallery || []), { url: trimmed, caption: "" }],
+                                    gallery: [...(prev.gallery || []), { url: trimmed, caption: "", description: "" }],
                                   }
                                 : prev
                             );
@@ -2386,8 +2387,24 @@ export default function AdminPage() {
                                     return { ...prev, gallery: next };
                                   });
                                 }}
-                                placeholder="Keterangan kegiatan (opsional)..."
-                                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] text-slate-700 outline-none focus:border-indigo-500"
+                                placeholder="Judul singkat kegiatan (opsional)..."
+                                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-800 outline-none focus:border-indigo-500"
+                              />
+
+                              <textarea
+                                rows={2}
+                                value={photo.description || ""}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setEditingExp((prev) => {
+                                    if (!prev) return prev;
+                                    const next = [...(prev.gallery || [])];
+                                    next[gIdx] = { ...next[gIdx], description: val };
+                                    return { ...prev, gallery: next };
+                                  });
+                                }}
+                                placeholder="Deskripsi kegiatan (opsional, boleh dikosongkan)..."
+                                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] text-slate-600 outline-none focus:border-indigo-500 resize-none"
                               />
 
                               <div className="flex items-center justify-between gap-1.5">
