@@ -52,6 +52,9 @@ const translations = {
     "exp.tab.certificates": "Sertifikat Terverifikasi",
     "exp.viewCert": "Pratinjau Sertifikat",
     "exp.modalClose": "Tutup Modal",
+    "exp.galleryTitle": "Dokumentasi & Kegiatan",
+    "exp.galleryPhotos": "foto",
+    "exp.galleryHint": "Klik foto untuk memperbesar",
 
     "contact.badge": "Mari Terhubung",
     "contact.title": "Punya ide atau proyek kolaborasi? Mari diskusikan bersama.",
@@ -104,6 +107,9 @@ const translations = {
     "exp.tab.certificates": "Verified Certificates",
     "exp.viewCert": "Preview Certificate",
     "exp.modalClose": "Close Modal",
+    "exp.galleryTitle": "Activity Gallery",
+    "exp.galleryPhotos": "photos",
+    "exp.galleryHint": "Click photo to enlarge",
 
     "contact.badge": "Let's Connect",
     "contact.title": "Have an exciting project or idea? Let's build something impactful together.",

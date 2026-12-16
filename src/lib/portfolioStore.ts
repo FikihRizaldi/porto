@@ -46,6 +46,11 @@ export interface SkillCategory {
   order_index?: number;
 }
 
+export interface ExperienceGalleryItem {
+  url: string;
+  caption?: string;
+}
+
 export interface ExperienceItem {
   id?: number;
   type: string;
@@ -55,6 +60,7 @@ export interface ExperienceItem {
   location: string;
   description: string;
   tags: string[];
+  gallery?: ExperienceGalleryItem[];
   order_index?: number;
 }
 

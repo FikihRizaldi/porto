@@ -147,6 +147,8 @@ export default function AdminPage() {
   const [expList, setExpList] = useState<ExperienceItem[]>([]);
   const [editingExp, setEditingExp] = useState<ExperienceItem | null>(null);
   const [isNewExp, setIsNewExp] = useState<boolean>(false);
+  const [newGalleryUrl, setNewGalleryUrl] = useState<string>("");
+  const [galleryUploading, setGalleryUploading] = useState<boolean>(false);
 
   const [certList, setCertList] = useState<Certificate[]>([]);
   const [editingCert, setEditingCert] = useState<Certificate | null>(null);
@@ -614,16 +616,74 @@ export default function AdminPage() {
     }
   };
 
+  // Upload multiple activity gallery photos for Experience
+  const handleUploadExpGalleryFiles = async (files: FileList) => {
+    if (!token || !files.length) return;
+    setGalleryUploading(true);
+    let uploadedCount = 0;
+    try {
+      const fileArray = Array.from(files);
+      for (let i = 0; i < fileArray.length; i++) {
+        showToast(`Mengunggah foto ${i + 1}/${fileArray.length}...`);
+        const formData = new FormData();
+        formData.append("file", fileArray[i]);
+        const res = await fetch(`${API_BASE}/upload`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: formData,
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.url) {
+          const errMsg =
+            json.error || `Gagal mengunggah foto ke-${i + 1} (HTTP ${res.status}).`;
+          showToast(errMsg, "error");
+          alert("Upload Foto Galeri Gagal:\n\n" + errMsg);
+          break;
+        }
+        uploadedCount += 1;
+        setEditingExp((prev) =>
+          prev
+            ? {
+                ...prev,
+                gallery: [...(prev.gallery || []), { url: json.url, caption: "" }],
+              }
+            : prev
+        );
+      }
+      if (uploadedCount > 0) {
+        showToast(`${uploadedCount} foto kegiatan berhasil diunggah!`);
+      }
+    } catch (err: any) {
+      const errMsg = err?.message || "Gagal mengunggah foto galeri.";
+      showToast(errMsg, "error");
+      alert("Upload Foto Galeri Gagal:\n\n" + errMsg);
+    } finally {
+      setGalleryUploading(false);
+    }
+  };
+
   // Save Experience Handler
   const handleSaveExp = async (item: ExperienceItem) => {
     if (!token) return;
     setSaving(true);
     try {
+      const cleanedGallery = (item.gallery || [])
+        .map((g) => ({
+          url: (g?.url || "").trim(),
+          caption: (g?.caption || "").trim(),
+        }))
+        .filter((g) => Boolean(g.url));
+
+      const normalizedItem: ExperienceItem = {
+        ...item,
+        gallery: cleanedGallery,
+      };
+
       let updatedExp = [...(portfolioData.experiences || [])];
       if (isNewExp) {
-        updatedExp = [{ ...item, id: Date.now() }, ...updatedExp];
+        updatedExp = [{ ...normalizedItem, id: Date.now() }, ...updatedExp];
       } else {
-        updatedExp = updatedExp.map((e) => (e.id === item.id ? item : e));
+        updatedExp = updatedExp.map((e) => (e.id === normalizedItem.id ? normalizedItem : e));
       }
 
       const result = await persistPortfolio(
@@ -642,6 +702,7 @@ export default function AdminPage() {
 
       setEditingExp(null);
       setIsNewExp(false);
+      setNewGalleryUrl("");
       showToast("Riwayat berhasil disimpan ke Supabase!");
     } catch (err: any) {
       alert(err.message);
@@ -2099,8 +2160,10 @@ export default function AdminPage() {
                         location: "Yogyakarta",
                         description: "",
                         tags: [],
+                        gallery: [],
                         order_index: expList.length,
                       });
+                      setNewGalleryUrl("");
                       setIsNewExp(true);
                     }}
                     className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl cursor-pointer"
@@ -2223,58 +2286,240 @@ export default function AdminPage() {
                         className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
                       />
                     </div>
+
+                    {/* Galeri Dokumentasi & Kegiatan (Opsional) */}
+                    <div className="sm:col-span-2 bg-white p-4 rounded-2xl border border-slate-200/90 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <label className="block text-xs font-bold text-slate-800">
+                            Galeri Dokumentasi & Kegiatan (Opsional)
+                          </label>
+                          <p className="text-[11px] text-slate-500">
+                            Kosongkan jika tidak ada foto (tampilan kartu tetap seperti biasa). Jika diisi, galeri kegiatan otomatis muncul di kartu pengalaman ini.
+                          </p>
+                        </div>
+
+                        <label
+                          className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all whitespace-nowrap ${
+                            galleryUploading
+                              ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed"
+                              : "bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600 cursor-pointer shadow-xs"
+                          }`}
+                        >
+                          {galleryUploading ? "Mengunggah..." : "+ Upload Foto Kegiatan"}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            disabled={galleryUploading}
+                            className="hidden"
+                            onChange={(e) => {
+                              if (e.target.files && e.target.files.length > 0) {
+                                handleUploadExpGalleryFiles(e.target.files);
+                                e.target.value = "";
+                              }
+                            }}
+                          />
+                        </label>
+                      </div>
+
+                      {/* Tambah lewat URL opsional */}
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={newGalleryUrl}
+                          onChange={(e) => setNewGalleryUrl(e.target.value)}
+                          placeholder="Atau tempel URL gambar di sini (https://...)"
+                          className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50/70 focus:bg-white outline-none focus:border-indigo-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const trimmed = newGalleryUrl.trim();
+                            if (!trimmed) return;
+                            setEditingExp((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    gallery: [...(prev.gallery || []), { url: trimmed, caption: "" }],
+                                  }
+                                : prev
+                            );
+                            setNewGalleryUrl("");
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-200 cursor-pointer whitespace-nowrap"
+                        >
+                          + Tambah URL
+                        </button>
+                      </div>
+
+                      {/* Preview daftar foto galeri */}
+                      {(editingExp.gallery || []).length > 0 ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                          {(editingExp.gallery || []).map((photo, gIdx) => (
+                            <div
+                              key={`${photo.url}-${gIdx}`}
+                              className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2"
+                            >
+                              <div className="relative aspect-[16/10] w-full rounded-lg overflow-hidden bg-slate-100 border border-slate-200">
+                                <Image
+                                  src={photo.url}
+                                  alt={photo.caption || `Foto kegiatan ${gIdx + 1}`}
+                                  fill
+                                  className="object-cover"
+                                  sizes="300px"
+                                />
+                                <span className="absolute top-1.5 left-1.5 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-900/75 text-white">
+                                  #{gIdx + 1}
+                                </span>
+                              </div>
+
+                              <input
+                                type="text"
+                                value={photo.caption || ""}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setEditingExp((prev) => {
+                                    if (!prev) return prev;
+                                    const next = [...(prev.gallery || [])];
+                                    next[gIdx] = { ...next[gIdx], caption: val };
+                                    return { ...prev, gallery: next };
+                                  });
+                                }}
+                                placeholder="Keterangan kegiatan (opsional)..."
+                                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] text-slate-700 outline-none focus:border-indigo-500"
+                              />
+
+                              <div className="flex items-center justify-between gap-1.5">
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    disabled={gIdx === 0}
+                                    onClick={() => {
+                                      setEditingExp((prev) => {
+                                        if (!prev || gIdx === 0) return prev;
+                                        const next = [...(prev.gallery || [])];
+                                        [next[gIdx - 1], next[gIdx]] = [next[gIdx], next[gIdx - 1]];
+                                        return { ...prev, gallery: next };
+                                      });
+                                    }}
+                                    className="px-2 py-1 text-[10px] font-bold rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 cursor-pointer disabled:opacity-40"
+                                  >
+                                    Geser Kiri
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={gIdx === (editingExp.gallery || []).length - 1}
+                                    onClick={() => {
+                                      setEditingExp((prev) => {
+                                        if (!prev) return prev;
+                                        const next = [...(prev.gallery || [])];
+                                        if (gIdx >= next.length - 1) return prev;
+                                        [next[gIdx], next[gIdx + 1]] = [next[gIdx + 1], next[gIdx]];
+                                        return { ...prev, gallery: next };
+                                      });
+                                    }}
+                                    className="px-2 py-1 text-[10px] font-bold rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 cursor-pointer disabled:opacity-40"
+                                  >
+                                    Geser Kanan
+                                  </button>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingExp((prev) =>
+                                      prev
+                                        ? {
+                                            ...prev,
+                                            gallery: (prev.gallery || []).filter((_, idx) => idx !== gIdx),
+                                          }
+                                        : prev
+                                    );
+                                  }}
+                                  className="px-2.5 py-1 text-[10px] font-bold rounded-md border border-red-200 text-red-600 bg-white hover:bg-red-50 cursor-pointer"
+                                >
+                                  Hapus Foto
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-slate-400 italic">
+                          Belum ada foto galeri. Kartu akan tampil standar tanpa galeri.
+                        </p>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex justify-end gap-2 pt-2">
                     <button
-                      onClick={() => setEditingExp(null)}
-                      className="px-4 py-1.5 rounded-lg text-xs font-bold border border-slate-200"
+                      onClick={() => {
+                        setEditingExp(null);
+                        setNewGalleryUrl("");
+                      }}
+                      className="px-4 py-1.5 rounded-lg text-xs font-bold border border-slate-200 cursor-pointer"
                     >
                       Batal
                     </button>
                     <button
                       onClick={() => handleSaveExp(editingExp)}
-                      className="px-5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white"
+                      disabled={saving || galleryUploading}
+                      className="px-5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer disabled:opacity-50"
                     >
-                      Simpan
+                      {saving ? "Menyimpan..." : "Simpan"}
                     </button>
                   </div>
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {expList.map((item) => (
-                    <div
-                      key={item.id || item.role}
-                      className="p-4 rounded-2xl border border-slate-200 flex items-center justify-between hover:border-indigo-300 transition-colors bg-white shadow-2xs"
-                    >
-                      <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
-                          {(item.type === "education" ? "Pendidikan Formal" : item.type === "work" ? "Pengalaman Kerja" : (item.type || "Riwayat")) + " • " + item.period}
-                        </span>
-                        <h4 className="text-sm font-bold text-slate-900 mt-1">{item.role}</h4>
-                        <p className="text-xs text-indigo-600 font-semibold">{item.organization}</p>
-                        <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">{item.description}</p>
-                      </div>
+                  {expList.map((item) => {
+                    const photoCount = (item.gallery || []).filter((g: any) =>
+                      typeof g === "string" ? Boolean(g.trim()) : Boolean(g?.url?.trim())
+                    ).length;
 
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => {
-                            setEditingExp(item);
-                            setIsNewExp(false);
-                          }}
-                          className="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => item.id && handleDeleteExp(item.id)}
-                          className="px-3 py-1.5 text-xs font-bold rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
-                        >
-                          Hapus
-                        </button>
+                    return (
+                      <div
+                        key={item.id || item.role}
+                        className="p-4 rounded-2xl border border-slate-200 flex items-center justify-between gap-3 hover:border-indigo-300 transition-colors bg-white shadow-2xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
+                              {(item.type === "education" ? "Pendidikan Formal" : item.type === "work" ? "Pengalaman Kerja" : (item.type || "Riwayat")) + " • " + item.period}
+                            </span>
+                            {photoCount > 0 && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                Galeri: {photoCount} Foto
+                              </span>
+                            )}
+                          </div>
+                          <h4 className="text-sm font-bold text-slate-900 mt-1">{item.role}</h4>
+                          <p className="text-xs text-indigo-600 font-semibold">{item.organization}</p>
+                          <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">{item.description}</p>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            onClick={() => {
+                              setEditingExp({ ...item, gallery: item.gallery || [] });
+                              setNewGalleryUrl("");
+                              setIsNewExp(false);
+                            }}
+                            className="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            onClick={() => item.id && handleDeleteExp(item.id)}
+                            className="px-3 py-1.5 text-xs font-bold rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                          >
+                            Hapus
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
