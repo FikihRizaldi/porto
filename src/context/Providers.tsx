@@ -32,6 +32,11 @@ const translations = {
     "work.subtitle": "Eksplorasi nyata memecahkan tantangan melalui Machine Learning, otomatisasi deployment MLOps, dan sistem manajemen web terintegrasi.",
     "work.viewCode": "Lihat Source Code",
     "work.viewLive": "Kunjungi Proyek",
+    "work.otherBadge": "Other Projects",
+    "work.otherTitle": "Proyek Lainnya",
+    "work.otherSubtitle": "Geser ke samping untuk melihat eksplorasi dan proyek lainnya.",
+    "work.role": "Peran",
+    "work.detail": "Lihat Detail",
 
     "skills.badge": "Capabilities & Toolkit",
     "skills.title": "Keahlian Teknis & Alat Kerja",
@@ -76,6 +81,11 @@ const translations = {
     "work.subtitle": "Real-world engineering solving technical challenges through Machine Learning, MLOps automation, and integrated web systems.",
     "work.viewCode": "View Source Code",
     "work.viewLive": "Visit Project",
+    "work.otherBadge": "Other Projects",
+    "work.otherTitle": "More Projects & Experiments",
+    "work.otherSubtitle": "Swipe or use the arrows to browse additional projects.",
+    "work.role": "Role",
+    "work.detail": "View Detail",
 
     "skills.badge": "Capabilities & Toolkit",
     "skills.title": "Technical Skills & Technologies",

@@ -53,6 +53,15 @@ body {
   background: #94a3b8;
 }
 
+/* Hide scrollbar for horizontal project slider */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 /* Typography Helpers */
 .font-editorial-serif {
   font-family: 'Newsreader', 'Playfair Display', Georgia, 'Times New Roman', serif;

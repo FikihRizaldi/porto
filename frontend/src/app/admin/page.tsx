@@ -435,17 +435,33 @@ export default function AdminPage() {
     }
   };
 
+  // Helper: normalize legacy projects that don't have explicit `featured` boolean yet
+  const normalizeProjectsFeatured = (list: Project[]): Project[] => {
+    const hasExplicit = list.some((p) => typeof p.featured === "boolean");
+    return list.map((p, idx) => ({
+      ...p,
+      featured: typeof p.featured === "boolean" ? p.featured : !hasExplicit && idx < 2,
+    }));
+  };
+
   // Save Project Handler
   const handleSaveProject = async (project: Project) => {
     if (!token) return;
     setSaving(true);
     try {
-      let updatedProjects = [...(portfolioData.projects || [])];
+      const normalizedBase = normalizeProjectsFeatured(portfolioData.projects || []);
+      const normalizedProject: Project = {
+        ...project,
+        featured: Boolean(project.featured),
+      };
+      let updatedProjects = [...normalizedBase];
       if (isNewProject) {
-        const newProj = { ...project, id: Date.now() };
+        const newProj = { ...normalizedProject, id: Date.now() };
         updatedProjects = [newProj, ...updatedProjects];
       } else {
-        updatedProjects = updatedProjects.map((p) => (p.id === project.id ? project : p));
+        updatedProjects = updatedProjects.map((p) =>
+          p.id === normalizedProject.id ? normalizedProject : p
+        );
       }
 
       const result = await persistPortfolio(
@@ -467,6 +483,45 @@ export default function AdminPage() {
       showToast("Proyek berhasil disimpan permanen ke Supabase!");
     } catch (err: any) {
       alert(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Quick Toggle Project Utama vs Other Project
+  const handleToggleProjectFeatured = async (target: Project) => {
+    if (!token) return;
+    setSaving(true);
+    try {
+      const normalizedBase = normalizeProjectsFeatured(portfolioData.projects || []);
+      const updatedProjects = normalizedBase.map((p) =>
+        (target.id ? p.id === target.id : p.title === target.title)
+          ? { ...p, featured: !p.featured }
+          : p
+      );
+      const nextStatus = updatedProjects.find((p) =>
+        target.id ? p.id === target.id : p.title === target.title
+      )?.featured;
+
+      const result = await persistPortfolio(
+        {
+          ...portfolioData,
+          projects: updatedProjects,
+        },
+        token
+      );
+
+      if (!result.ok) {
+        showToast("Gagal mengubah kategori tampilan proyek!", "error");
+        alert("GAGAL MENYIMPAN KE DATABASE!\n\n" + (result.error || "Koneksi Supabase terputus."));
+        return;
+      }
+
+      showToast(
+        nextStatus
+          ? `"${target.title}" dipindahkan ke Project Utama.`
+          : `"${target.title}" dipindahkan ke Other Project.`
+      );
     } finally {
       setSaving(false);
     }
@@ -1624,10 +1679,13 @@ export default function AdminPage() {
           {/* ========================================================= */}
           {activeTab === "projects" && (
             <div className="space-y-6">
-              <div className="border-b border-slate-100 pb-4 flex items-center justify-between">
+              <div className="border-b border-slate-100 pb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="text-xl font-bold text-slate-900">Kelola Proyek & Studi Kasus</h3>
-                  <p className="text-xs text-slate-500">Tambah, ubah, atau hapus proyek portofolio.</p>
+                  <p className="text-xs text-slate-500">
+                    Pisahkan antara <strong>Project Utama</strong> (kartu besar vertikal) dan{" "}
+                    <strong>Other Project</strong> (slider geser horizontal).
+                  </p>
                 </div>
                 {!editingProject && (
                   <button
@@ -1639,9 +1697,10 @@ export default function AdminPage() {
                         role: "",
                         desc: "",
                         tags: [],
-                        image: "/placeholder.png",
+                        image: "/Simo.png",
                         github: "",
                         live: "",
+                        featured: false,
                         order_index: projectsList.length,
                       });
                       setIsNewProject(true);
@@ -1662,10 +1721,47 @@ export default function AdminPage() {
                     </h4>
                     <button
                       onClick={() => setEditingProject(null)}
-                      className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+                      className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
                     >
                       Batal
                     </button>
+                  </div>
+
+                  {/* Display Type Selector: Project Utama vs Other Project */}
+                  <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-2">
+                    <label className="block text-xs font-bold text-slate-700">
+                      Posisi Tampilan di Halaman Portofolio
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setEditingProject({ ...editingProject, featured: true })}
+                        className={`px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          editingProject.featured
+                            ? "border-indigo-600 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-600"
+                            : "border-slate-200 bg-slate-50/50 text-slate-600 hover:bg-slate-100"
+                        }`}
+                      >
+                        <div className="text-xs font-bold">Project Utama</div>
+                        <div className="text-[11px] opacity-80">
+                          Tampil besar di bagian atas (sorotan utama)
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingProject({ ...editingProject, featured: false })}
+                        className={`px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          !editingProject.featured
+                            ? "border-slate-900 bg-slate-900 text-white"
+                            : "border-slate-200 bg-slate-50/50 text-slate-600 hover:bg-slate-100"
+                        }`}
+                      >
+                        <div className="text-xs font-bold">Other Project</div>
+                        <div className="text-[11px] opacity-80">
+                          Tampil ringkas di slider horizontal (bisa digeser)
+                        </div>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1796,43 +1892,64 @@ export default function AdminPage() {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {projectsList.map((p) => (
-                    <div
-                      key={p.id || p.title}
-                      className="p-4 rounded-2xl border border-slate-200 flex items-center justify-between hover:border-indigo-300 transition-colors bg-white shadow-2xs"
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className="relative w-14 h-14 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
-                          <Image src={p.image || "/placeholder.png"} alt={p.title} fill className="object-cover" />
+                  {(() => {
+                    const normalizedList = normalizeProjectsFeatured(projectsList);
+                    return normalizedList.map((p) => (
+                      <div
+                        key={p.id || p.title}
+                        className="p-4 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-indigo-300 transition-colors bg-white shadow-2xs"
+                      >
+                        <div className="flex items-center gap-4 min-w-0">
+                          <div className="relative w-14 h-14 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
+                            <Image src={p.image || "/Simo.png"} alt={p.title} fill className="object-cover" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                  p.featured
+                                    ? "bg-indigo-600 text-white"
+                                    : "bg-slate-200 text-slate-700"
+                                }`}
+                              >
+                                {p.featured ? "Project Utama" : "Other Project"}
+                              </span>
+                              <span className="text-[10px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
+                                {p.category} • {p.year}
+                              </span>
+                            </div>
+                            <h4 className="text-sm font-bold text-slate-900 mt-1 truncate">{p.title}</h4>
+                            <p className="text-xs text-slate-500 line-clamp-1">{p.desc}</p>
+                          </div>
                         </div>
-                        <div>
-                          <span className="text-[10px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
-                            {p.category} • {p.year}
-                          </span>
-                          <h4 className="text-sm font-bold text-slate-900 mt-1">{p.title}</h4>
-                          <p className="text-xs text-slate-500 line-clamp-1">{p.desc}</p>
-                        </div>
-                      </div>
 
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => {
-                            setEditingProject(p);
-                            setIsNewProject(false);
-                          }}
-                          className="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => p.id && handleDeleteProject(p.id)}
-                          className="px-3 py-1.5 text-xs font-bold rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
-                        >
-                          Hapus
-                        </button>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            onClick={() => handleToggleProjectFeatured(p)}
+                            disabled={saving}
+                            className="px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-indigo-200 bg-indigo-50/60 hover:bg-indigo-100 text-indigo-700 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                          >
+                            {p.featured ? "Pindah ke Other" : "Jadikan Utama"}
+                          </button>
+                          <button
+                            onClick={() => {
+                              setEditingProject(p);
+                              setIsNewProject(false);
+                            }}
+                            className="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            onClick={() => p.id && handleDeleteProject(p.id)}
+                            className="px-3 py-1.5 text-xs font-bold rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                          >
+                            Hapus
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ));
+                  })()}
                 </div>
               )}
             </div>

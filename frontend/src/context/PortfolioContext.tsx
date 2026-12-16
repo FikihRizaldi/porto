@@ -33,6 +33,7 @@ export interface Project {
   image: string;
   github: string;
   live: string;
+  featured?: boolean;
   order_index?: number;
 }
 
@@ -173,6 +174,7 @@ const defaultPortfolio: PortfolioData = {
       image: "/Simo.png",
       github: "https://github.com/Arsyacoo/Simo-System.git",
       live: "https://github.com/Arsyacoo/Simo-System.git",
+      featured: true,
     },
     {
       id: 2,
@@ -185,6 +187,7 @@ const defaultPortfolio: PortfolioData = {
       image: "/mlops.png",
       github: "https://github.com/FikihRizaldi/Mini-Pipeline-MLOps-untuk-Estimasi-Tarif-Transportasi-Online",
       live: "https://github.com/FikihRizaldi/Mini-Pipeline-MLOps-untuk-Estimasi-Tarif-Transportasi-Online",
+      featured: true,
     },
     {
       id: 3,
@@ -197,6 +200,7 @@ const defaultPortfolio: PortfolioData = {
       image: "/battery.png",
       github: "https://github.com/FikihRizaldi/Battery-Health-Decision-Tree-.git",
       live: "https://github.com/FikihRizaldi/Battery-Health-Decision-Tree-.git",
+      featured: false,
     },
     {
       id: 4,
@@ -209,6 +213,7 @@ const defaultPortfolio: PortfolioData = {
       image: "/Upsite.png",
       github: "https://github.com/FikihRizaldi/UpSite",
       live: "https://github.com/FikihRizaldi/UpSite",
+      featured: false,
     },
     {
       id: 5,
@@ -221,6 +226,7 @@ const defaultPortfolio: PortfolioData = {
       image: "/sora.png",
       github: "https://github.com/FikihRizaldi/Smart-Learning",
       live: "https://github.com/FikihRizaldi/Smart-Learning",
+      featured: false,
     },
   ],
   skillCategories: [
