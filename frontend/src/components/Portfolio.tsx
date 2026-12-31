@@ -621,14 +621,30 @@ export default function Portfolio() {
     }
   }, [getCardStep, otherProjects.length]);
 
+  const otherProjectsKey = otherProjects.map((p) => p.id ?? p.title).join("|");
+
+  // Always start Other Projects slider cleanly from the leftmost card on initial load / data refresh
   useEffect(() => {
-    updateScrollState();
     const el = sliderRef.current;
     if (!el) return;
+    el.scrollLeft = 0;
+    setActiveSlide(0);
+    updateScrollState();
+
+    const rafId = window.requestAnimationFrame(() => {
+      if (!sliderRef.current) return;
+      sliderRef.current.scrollLeft = 0;
+      setActiveSlide(0);
+      updateScrollState();
+    });
+
     const onResize = () => updateScrollState();
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, [updateScrollState, otherProjects.length]);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [updateScrollState, otherProjectsKey]);
 
   const scrollSlider = (direction: "left" | "right") => {
     const el = sliderRef.current;
