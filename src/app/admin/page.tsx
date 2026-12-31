@@ -800,6 +800,52 @@ export default function AdminPage() {
     }
   };
 
+  // Quick Toggle Sertifikat Unggulan vs Sertifikat Lainnya (Arsip)
+  const handleToggleCertFeatured = async (target: Certificate) => {
+    if (!token) return;
+    setSaving(true);
+    try {
+      const currentCerts = portfolioData.certificates || [];
+      const hasExplicit = currentCerts.some((c) => typeof c.featured === "boolean");
+      const normalizedCerts: Certificate[] = hasExplicit
+        ? currentCerts.map((c) => ({ ...c, featured: c.featured === true }))
+        : currentCerts.map((c, idx) => ({ ...c, featured: idx < 2 }));
+
+      const nextFeatured = !(
+        normalizedCerts.find(
+          (c) => (target.id ? c.id === target.id : c.title === target.title)
+        )?.featured ?? false
+      );
+
+      const updatedCerts: Certificate[] = normalizedCerts.map((c) =>
+        (target.id ? c.id === target.id : c.title === target.title)
+          ? { ...c, featured: nextFeatured }
+          : c
+      );
+
+      const result = await persistPortfolio(
+        {
+          ...portfolioData,
+          certificates: updatedCerts,
+        },
+        token
+      );
+
+      if (!result.ok) {
+        showToast("Gagal memperbarui kategori sertifikat!", "error");
+        return;
+      }
+
+      showToast(
+        nextFeatured
+          ? `"${target.title}" dijadikan Sertifikat Unggulan.`
+          : `"${target.title}" dipindahkan ke Sertifikat Lainnya.`
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   // Save Contact Handler
   const handleSaveContact = async () => {
     if (!token) return;
@@ -2547,10 +2593,13 @@ export default function AdminPage() {
           {/* ========================================================= */}
           {activeTab === "certificates" && (
             <div className="space-y-6">
-              <div className="border-b border-slate-100 pb-4 flex items-center justify-between">
+              <div className="border-b border-slate-100 pb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="text-xl font-bold text-slate-900">Sertifikasi Terverifikasi</h3>
-                  <p className="text-xs text-slate-500">Kelola sertifikat dan foto lisensi keahlian.</p>
+                  <p className="text-xs text-slate-500">
+                    Pisahkan antara <strong>Sertifikat Unggulan</strong> (tampil menonjol) dan{" "}
+                    <strong>Sertifikat Lainnya</strong> (daftar arsip ringkas).
+                  </p>
                 </div>
                 {!editingCert && (
                   <button
@@ -2563,6 +2612,7 @@ export default function AdminPage() {
                         badge: "AI & Tech",
                         color: "bg-indigo-50 text-indigo-700 border-indigo-200",
                         image: "/placeholder.png",
+                        featured: false,
                         order_index: certList.length,
                       });
                       setIsNewCert(true);
@@ -2579,6 +2629,43 @@ export default function AdminPage() {
                   <h4 className="text-sm font-bold text-slate-900">
                     {isNewCert ? "Tambah Sertifikat Baru" : `Edit: ${editingCert.title}`}
                   </h4>
+
+                  {/* Display Type Selector: Sertifikat Unggulan vs Arsip */}
+                  <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-2">
+                    <label className="block text-xs font-bold text-slate-700">
+                      Posisi Tampilan di Halaman Portofolio
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setEditingCert({ ...editingCert, featured: true })}
+                        className={`px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          editingCert.featured
+                            ? "border-indigo-600 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-600"
+                            : "border-slate-200 bg-slate-50/50 text-slate-600 hover:bg-slate-100"
+                        }`}
+                      >
+                        <div className="text-xs font-bold">Sertifikat Unggulan</div>
+                        <div className="text-[11px] opacity-80">
+                          Tampil menonjol di bagian atas (sertifikat utama/terbaik)
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingCert({ ...editingCert, featured: false })}
+                        className={`px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          !editingCert.featured
+                            ? "border-slate-900 bg-slate-900 text-white"
+                            : "border-slate-200 bg-slate-50/50 text-slate-600 hover:bg-slate-100"
+                        }`}
+                      >
+                        <div className="text-xs font-bold">Sertifikat Lainnya (Arsip)</div>
+                        <div className="text-[11px] opacity-80">
+                          Tampil ringkas di daftar arsip bagian bawah
+                        </div>
+                      </button>
+                    </div>
+                  </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -2673,41 +2760,66 @@ export default function AdminPage() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {certList.map((cert) => (
-                    <div
-                      key={cert.id || cert.title}
-                      className="p-4 rounded-2xl border border-slate-200 bg-white shadow-2xs flex flex-col justify-between"
-                    >
-                      <div>
-                        <div className="relative h-28 w-full rounded-xl overflow-hidden bg-slate-100 border border-slate-100 mb-3">
-                          <Image src={cert.image || "/placeholder.png"} alt={cert.title} fill className="object-cover" />
+                  {certList.map((cert, certIdx) => {
+                    const hasExplicitCert = certList.some((c) => typeof c.featured === "boolean");
+                    const isFeaturedCert = hasExplicitCert ? cert.featured === true : certIdx < 2;
+                    return (
+                      <div
+                        key={cert.id || cert.title}
+                        className="p-4 rounded-2xl border border-slate-200 bg-white shadow-2xs flex flex-col justify-between"
+                      >
+                        <div>
+                          <div className="relative h-28 w-full rounded-xl overflow-hidden bg-slate-100 border border-slate-100 mb-3">
+                            <Image src={cert.image || "/placeholder.png"} alt={cert.title} fill className="object-cover" />
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                isFeaturedCert
+                                  ? "bg-indigo-600 text-white"
+                                  : "bg-slate-100 text-slate-600"
+                              }`}
+                            >
+                              {isFeaturedCert ? "Unggulan" : "Arsip"}
+                            </span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">
+                              {cert.badge} • {cert.year}
+                            </span>
+                          </div>
+                          <h4 className="text-sm font-bold text-slate-900 mt-1.5 leading-snug">{cert.title}</h4>
+                          <p className="text-xs text-slate-500 mt-0.5">{cert.issuer}</p>
                         </div>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">
-                          {cert.badge} • {cert.year}
-                        </span>
-                        <h4 className="text-sm font-bold text-slate-900 mt-1 leading-snug">{cert.title}</h4>
-                        <p className="text-xs text-slate-500 mt-0.5">{cert.issuer}</p>
-                      </div>
 
-                      <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 mt-3">
-                        <button
-                          onClick={() => {
-                            setEditingCert(cert);
-                            setIsNewCert(false);
-                          }}
-                          className="px-3 py-1 text-xs font-bold rounded-lg border border-slate-200 hover:bg-slate-50"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => cert.id && handleDeleteCert(cert.id)}
-                          className="px-3 py-1 text-xs font-bold rounded-lg border border-red-200 text-red-600 hover:bg-red-50"
-                        >
-                          Hapus
-                        </button>
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 mt-3">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleCertFeatured(cert)}
+                            disabled={saving}
+                            className="px-2.5 py-1 text-[11px] font-semibold rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                          >
+                            {isFeaturedCert ? "Pindah ke Arsip" : "Jadikan Unggulan"}
+                          </button>
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => {
+                                setEditingCert({ ...cert, featured: isFeaturedCert });
+                                setIsNewCert(false);
+                              }}
+                              className="px-3 py-1 text-xs font-bold rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => cert.id && handleDeleteCert(cert.id)}
+                              className="px-3 py-1 text-xs font-bold rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

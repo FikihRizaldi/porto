@@ -6,13 +6,15 @@ import { useLanguage } from "../context/Providers";
 import { usePortfolio, ExperienceItem, ExperienceGalleryItem } from "../context/PortfolioContext";
 
 interface Cert {
+  id?: number;
   title: string;
   issuer: string;
   year: string;
   desc: string;
   badge: string;
-  color: string;
+  color?: string;
   image: string;
+  featured?: boolean;
 }
 
 interface GalleryModalState {
@@ -299,25 +301,277 @@ function ExperienceGalleryStrip({
   );
 }
 
+const OTHER_CERTS_PER_PAGE = 6;
+
+function FeaturedCertStrip({
+  certs,
+  titleLabel,
+  onSelectCert,
+}: {
+  certs: Cert[];
+  titleLabel: string;
+  onSelectCert: (cert: Cert) => void;
+}) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const isDraggingRef = useRef(false);
+  const wasDraggedRef = useRef(false);
+  const startXRef = useRef(0);
+  const startScrollRef = useRef(0);
+
+  const [isDragging, setIsDragging] = useState(false);
+  const [canLeft, setCanLeft] = useState(false);
+  const [canRight, setCanRight] = useState(false);
+
+  const checkScroll = () => {
+    const el = trackRef.current;
+    if (!el) return;
+    setCanLeft(el.scrollLeft > 6);
+    setCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 6);
+  };
+
+  useEffect(() => {
+    checkScroll();
+    window.addEventListener("resize", checkScroll);
+    return () => window.removeEventListener("resize", checkScroll);
+  }, [certs.length]);
+
+  const scrollTrack = (dir: "left" | "right") => {
+    const el = trackRef.current;
+    if (!el) return;
+    const step = Math.max(240, Math.round(el.clientWidth * 0.72));
+    el.scrollBy({ left: dir === "left" ? -step : step, behavior: "smooth" });
+  };
+
+  const handleMouseDown = (e: MouseEvent<HTMLDivElement>) => {
+    const el = trackRef.current;
+    if (!el || (!canLeft && !canRight)) return;
+    isDraggingRef.current = true;
+    wasDraggedRef.current = false;
+    setIsDragging(true);
+    startXRef.current = e.pageX - el.offsetLeft;
+    startScrollRef.current = el.scrollLeft;
+  };
+
+  const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
+    if (!isDraggingRef.current || !trackRef.current) return;
+    const x = e.pageX - trackRef.current.offsetLeft;
+    const walk = x - startXRef.current;
+    if (Math.abs(walk) > 6) {
+      wasDraggedRef.current = true;
+    }
+    trackRef.current.scrollLeft = startScrollRef.current - walk * 1.1;
+  };
+
+  const stopDragging = () => {
+    isDraggingRef.current = false;
+    setIsDragging(false);
+    setTimeout(() => {
+      wasDraggedRef.current = false;
+    }, 50);
+  };
+
+  const hasOverflow = canLeft || canRight;
+
+  return (
+    <div>
+      <div className="flex items-center justify-center gap-2.5 mb-4">
+        <span className="h-px w-7 bg-slate-300" />
+        <span className="font-mono text-xs font-bold tracking-[0.16em] uppercase text-indigo-600">
+          {titleLabel}
+        </span>
+        <span className="font-mono text-xs text-slate-400">
+          ({String(certs.length).padStart(2, "0")})
+        </span>
+        <span className="h-px w-7 bg-slate-300" />
+      </div>
+
+      <div className="relative">
+        {/* Left / Right Floating Arrows (muncul otomatis saat jumlah kartu melebar/overflow) */}
+        {hasOverflow && (
+          <>
+            <button
+              type="button"
+              onClick={() => scrollTrack("left")}
+              disabled={!canLeft}
+              aria-label="Geser sertifikat unggulan ke kiri"
+              className="hidden sm:flex absolute left-0 top-[42%] -translate-y-1/2 -translate-x-2 z-10 w-9 h-9 rounded-full border border-slate-200/90 bg-white/95 backdrop-blur-sm hover:border-indigo-400 hover:text-indigo-600 text-slate-700 items-center justify-center shadow-md transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed active:scale-95"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollTrack("right")}
+              disabled={!canRight}
+              aria-label="Geser sertifikat unggulan ke kanan"
+              className="hidden sm:flex absolute right-0 top-[42%] -translate-y-1/2 translate-x-2 z-10 w-9 h-9 rounded-full border border-slate-200/90 bg-white/95 backdrop-blur-sm hover:border-indigo-400 hover:text-indigo-600 text-slate-700 items-center justify-center shadow-md transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed active:scale-95"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+              </svg>
+            </button>
+          </>
+        )}
+
+        <div
+          ref={trackRef}
+          onScroll={checkScroll}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={stopDragging}
+          onMouseLeave={stopDragging}
+          className={`overflow-x-auto py-2.5 px-2 -mx-2 no-scrollbar touch-pan-x snap-x snap-mandatory [-webkit-overflow-scrolling:touch] ${
+            hasOverflow ? (isDragging ? "cursor-grabbing snap-none" : "cursor-grab") : ""
+          }`}
+        >
+          <div className="w-max min-w-full flex items-start justify-center gap-5 sm:gap-7">
+            {certs.map((cert, idx) => {
+              const tiltClass = POLAROID_TILTS[idx % POLAROID_TILTS.length];
+              return (
+                <button
+                  key={cert.id || `${cert.title}-${idx}`}
+                  type="button"
+                  onClick={() => {
+                    if (wasDraggedRef.current) return;
+                    onSelectCert(cert);
+                  }}
+                  className={`group shrink-0 snap-center w-[215px] sm:w-[242px] text-left cursor-pointer transition-all duration-300 ease-out hover:-translate-y-1 focus:outline-none select-none ${tiltClass}`}
+                >
+                  {/* Compact warm-paper mat frame */}
+                  <div className="bg-[#FAF9F6] p-1.5 rounded-xl border border-slate-200/90 shadow-[0_8px_22px_rgba(15,23,42,0.07)] group-hover:shadow-[0_14px_30px_rgba(79,70,229,0.12)] group-hover:border-indigo-300 transition-all">
+                    <div className="relative aspect-[16/10] w-full rounded-lg overflow-hidden bg-slate-100">
+                      <Image
+                        src={cert.image}
+                        alt={cert.title}
+                        fill
+                        draggable={false}
+                        sizes="(max-width: 640px) 215px, 242px"
+                        className="object-cover transition-transform duration-500 ease-out group-hover:scale-105 pointer-events-none"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Minimal 2-line editorial caption */}
+                  <div className="mt-2.5 px-0.5 text-center">
+                    <h4 className="font-editorial-serif text-[15px] sm:text-base font-bold text-slate-900 group-hover:text-indigo-600 transition-colors leading-snug line-clamp-1">
+                      {cert.title}
+                    </h4>
+                    <div className="flex items-center justify-center gap-1.5 text-xs text-slate-500 mt-0.5">
+                      <span className="truncate max-w-[165px]">{cert.issuer}</span>
+                      <span className="text-slate-300 shrink-0">·</span>
+                      <span className="font-mono text-slate-400 shrink-0">{cert.year}</span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Compact mobile/overflow arrows & hint */}
+      {hasOverflow && (
+        <div className="flex items-center justify-center gap-2 mt-2 sm:hidden">
+          <button
+            type="button"
+            onClick={() => scrollTrack("left")}
+            disabled={!canLeft}
+            aria-label="Geser ke kiri"
+            className="w-8 h-8 rounded-full border border-slate-200 bg-white text-slate-700 flex items-center justify-center disabled:opacity-30 cursor-pointer active:scale-95"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+            </svg>
+          </button>
+          <span className="font-mono text-[10px] text-slate-400 uppercase tracking-wider px-1">
+            Geser
+          </span>
+          <button
+            type="button"
+            onClick={() => scrollTrack("right")}
+            disabled={!canRight}
+            aria-label="Geser ke kanan"
+            className="w-8 h-8 rounded-full border border-slate-200 bg-white text-slate-700 flex items-center justify-center disabled:opacity-30 cursor-pointer active:scale-95"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+            </svg>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Experience() {
   const { t } = useLanguage();
   const { data } = usePortfolio();
   const displayItems = data.experiences && data.experiences.length > 0 ? data.experiences : workAndEducation;
   const displayCerts = (data.certificates && data.certificates.length > 0 ? data.certificates : certificates) as Cert[];
+
+  // Pisahkan Sertifikat Unggulan vs Sertifikat Lainnya (Arsip)
+  const hasExplicitFeaturedCert = displayCerts.some((c) => typeof c.featured === "boolean");
+  const featuredCerts = hasExplicitFeaturedCert
+    ? displayCerts.filter((c) => c.featured === true)
+    : displayCerts.slice(0, 2);
+  const otherCerts = hasExplicitFeaturedCert
+    ? displayCerts.filter((c) => c.featured !== true)
+    : displayCerts.slice(2);
+
   const [selectedCert, setSelectedCert] = useState<Cert | null>(null);
+  const [certZoomed, setCertZoomed] = useState<boolean>(false);
+  const [otherCertPage, setOtherCertPage] = useState<number>(1);
+  const [otherBadgeFilter, setOtherBadgeFilter] = useState<string>("ALL");
+
   const [selectedGallery, setSelectedGallery] = useState<GalleryModalState | null>(null);
   const [isZoomed, setIsZoomed] = useState<boolean>(false);
   const touchStartXRef = useRef<number | null>(null);
+
+  const otherBadges = Array.from(
+    new Set(otherCerts.map((c) => (c.badge || "").trim()).filter(Boolean))
+  );
+  const activeOtherFilter =
+    otherBadgeFilter === "ALL" || otherBadges.includes(otherBadgeFilter) ? otherBadgeFilter : "ALL";
+  const filteredOtherCerts =
+    activeOtherFilter === "ALL"
+      ? otherCerts
+      : otherCerts.filter((c) => (c.badge || "").trim() === activeOtherFilter);
+
+  const totalOtherPages = Math.max(1, Math.ceil(filteredOtherCerts.length / OTHER_CERTS_PER_PAGE));
+  const currentOtherPage = Math.min(otherCertPage, totalOtherPages);
+  const otherStartIdx = (currentOtherPage - 1) * OTHER_CERTS_PER_PAGE;
+  const visibleOtherCerts = filteredOtherCerts.slice(
+    otherStartIdx,
+    otherStartIdx + OTHER_CERTS_PER_PAGE
+  );
+
+  const allOrderedCerts = [...featuredCerts, ...otherCerts];
+  const selectedCertIndex = selectedCert
+    ? allOrderedCerts.findIndex((c) => c.title === selectedCert.title && c.image === selectedCert.image)
+    : -1;
 
   useEffect(() => {
     setIsZoomed(false);
   }, [selectedGallery?.index, selectedGallery?.role]);
 
   useEffect(() => {
+    setCertZoomed(false);
+  }, [selectedCert?.title, selectedCert?.image]);
+
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setSelectedCert(null);
         setSelectedGallery(null);
+      } else if (selectedCert && allOrderedCerts.length > 1 && selectedCertIndex >= 0) {
+        if (e.key === "ArrowRight") {
+          setSelectedCert(allOrderedCerts[(selectedCertIndex + 1) % allOrderedCerts.length]);
+        } else if (e.key === "ArrowLeft") {
+          setSelectedCert(
+            allOrderedCerts[(selectedCertIndex - 1 + allOrderedCerts.length) % allOrderedCerts.length]
+          );
+        }
       } else if (selectedGallery && selectedGallery.photos.length > 1) {
         if (e.key === "ArrowRight") {
           setSelectedGallery((prev) =>
@@ -469,68 +723,175 @@ export default function Experience() {
           </div>
         </div>
 
-        {/* Part 2: Sertifikasi Terverifikasi dengan Modal Interaktif */}
+        {/* Part 2: Sertifikasi Terverifikasi — Unggulan & Arsip */}
         <div>
-          <div className="flex items-center gap-3 mb-8">
-            <h3 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-              {t("exp.tab.certificates")}
-            </h3>
-            <div className="h-px flex-1 bg-slate-200" />
+          <div className="flex items-center justify-between gap-3 mb-8">
+            <div className="flex items-center gap-3 flex-1">
+              <h3 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                {t("exp.tab.certificates")}
+              </h3>
+              <div className="h-px flex-1 bg-slate-200" />
+            </div>
+            <span className="font-mono text-xs text-slate-400 shrink-0">
+              {String(displayCerts.length).padStart(2, "0")} total
+            </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {displayCerts.map((cert, idx) => (
-              <div
-                key={idx}
-                onClick={() => setSelectedCert(cert)}
-                className="group cursor-pointer bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs hover:shadow-xl hover:shadow-indigo-500/5 hover:border-indigo-300 hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between"
-              >
-                <div>
-                  {/* Thumbnail Image */}
-                  <div className="relative h-44 w-full bg-slate-100 overflow-hidden border-b border-slate-100">
-                    <Image
-                      src={cert.image}
-                      alt={cert.title}
-                      fill
-                      sizes="(max-width: 768px) 100vw, 25vw"
-                      className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                    />
-                    <div className="absolute top-3 right-3">
-                      <span className="text-[10px] font-mono font-bold px-2.5 py-1 bg-slate-900/80 backdrop-blur-md text-white rounded-full shadow-xs">
-                        {cert.year}
-                      </span>
-                    </div>
-                  </div>
+          {/* 2A. Sertifikat Unggulan — Centered Tactile Credential Strip (Bisa Geser Kiri/Kanan) */}
+          {featuredCerts.length > 0 && (
+            <div className={otherCerts.length > 0 ? "mb-9 sm:mb-11" : ""}>
+              <FeaturedCertStrip
+                certs={featuredCerts}
+                titleLabel={t("exp.cert.featuredBadge")}
+                onSelectCert={setSelectedCert}
+              />
+            </div>
+          )}
 
-                  {/* Content */}
-                  <div className="p-5">
-                    <div className="flex items-center gap-2 mb-2">
-                      <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border ${cert.color}`}>
-                        {cert.badge}
-                      </span>
-                      <span className="text-xs text-slate-400">·</span>
-                      <span className="text-xs font-medium text-slate-500 truncate">{cert.issuer}</span>
-                    </div>
-
-                    <h4 className="text-sm font-bold text-slate-900 group-hover:text-indigo-600 transition-colors leading-snug mb-2 line-clamp-2">
-                      {cert.title}
-                    </h4>
-
-                    <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
-                      {cert.desc}
-                    </p>
-                  </div>
+          {/* 2B. Sertifikat Lainnya / Arsip — Ultra-Compact Index Ledger + Pagination */}
+          {otherCerts.length > 0 && (
+            <div className={featuredCerts.length > 0 ? "pt-7 border-t border-slate-200/80" : ""}>
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div className="flex items-center gap-2.5">
+                  <h4 className="text-sm font-bold text-slate-800 tracking-tight">
+                    {t("exp.cert.otherTitle")}
+                  </h4>
+                  <span className="font-mono text-xs text-slate-400">
+                    ({String(otherCerts.length).padStart(2, "0")})
+                  </span>
                 </div>
 
-                <div className="px-5 pb-5 pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-indigo-600 group-hover:text-indigo-700">
-                  <span>{t("exp.viewCert")}</span>
-                  <svg className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                  </svg>
-                </div>
+                {/* Badge Filter Pills (hanya muncul jika lebih dari 4 item & lebih dari 1 kategori) */}
+                {otherCerts.length > 4 && otherBadges.length > 1 && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOtherBadgeFilter("ALL");
+                        setOtherCertPage(1);
+                      }}
+                      className={`px-2.5 py-0.5 rounded-full text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+                        activeOtherFilter === "ALL"
+                          ? "bg-slate-900 text-white"
+                          : "bg-white text-slate-600 border border-slate-200 hover:border-indigo-300"
+                      }`}
+                    >
+                      Semua
+                    </button>
+                    {otherBadges.map((badge) => (
+                      <button
+                        key={badge}
+                        type="button"
+                        onClick={() => {
+                          setOtherBadgeFilter(badge);
+                          setOtherCertPage(1);
+                        }}
+                        className={`px-2.5 py-0.5 rounded-full text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+                          activeOtherFilter === badge
+                            ? "bg-slate-900 text-white"
+                            : "bg-white text-slate-600 border border-slate-200 hover:border-indigo-300"
+                        }`}
+                      >
+                        {badge}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
-            ))}
-          </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 divide-y divide-slate-200/70 md:divide-y-0">
+                {visibleOtherCerts.map((cert, idx) => (
+                  <button
+                    key={cert.id || `${cert.title}-other-${idx}`}
+                    type="button"
+                    onClick={() => setSelectedCert(cert)}
+                    className="group w-full text-left py-2.5 md:border-b md:border-slate-200/70 flex items-center gap-3 hover:bg-white/75 px-2 -mx-2 rounded-lg md:rounded-none transition-colors cursor-pointer"
+                  >
+                    {/* Micro thumbnail */}
+                    <div className="relative w-11 h-8 rounded-md overflow-hidden bg-slate-100 border border-slate-200/80 shrink-0">
+                      <Image
+                        src={cert.image}
+                        alt={cert.title}
+                        fill
+                        sizes="48px"
+                        className="object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                    </div>
+
+                    {/* Title + Issuer */}
+                    <div className="min-w-0 flex-1">
+                      <h5 className="text-[13px] sm:text-sm font-semibold text-slate-900 group-hover:text-indigo-600 transition-colors truncate">
+                        {cert.title}
+                      </h5>
+                      <p className="text-xs text-slate-500 truncate">
+                        {cert.issuer}
+                      </p>
+                    </div>
+
+                    {/* Year */}
+                    <span className="font-mono text-xs text-slate-400 group-hover:text-indigo-600 transition-colors shrink-0">
+                      {cert.year}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Pagination Controls */}
+              {totalOtherPages > 1 && (
+                <div className="mt-5 pt-3 border-t border-slate-200/60 flex flex-wrap items-center justify-between gap-3">
+                  <span className="font-mono text-xs text-slate-400">
+                    {otherStartIdx + 1}–{Math.min(otherStartIdx + OTHER_CERTS_PER_PAGE, filteredOtherCerts.length)} dari {filteredOtherCerts.length}
+                  </span>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setOtherCertPage((p) => Math.max(1, p - 1))}
+                      disabled={currentOtherPage <= 1}
+                      aria-label="Halaman sebelumnya"
+                      className="w-8 h-8 rounded-full border border-slate-200 bg-white hover:border-indigo-400 hover:text-indigo-600 text-slate-700 flex items-center justify-center transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed active:scale-95"
+                    >
+                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+                      </svg>
+                    </button>
+
+                    {Array.from({ length: totalOtherPages }, (_, i) => i + 1).map((pageNum) => {
+                      const isActive = pageNum === currentOtherPage;
+                      return (
+                        <button
+                          key={pageNum}
+                          type="button"
+                          onClick={() => setOtherCertPage(pageNum)}
+                          aria-label={`Halaman ${pageNum}`}
+                          aria-current={isActive ? "page" : undefined}
+                          className={`min-w-8 h-8 px-2.5 rounded-full text-xs font-mono font-semibold transition-all cursor-pointer ${
+                            isActive
+                              ? "bg-slate-900 text-white shadow-xs"
+                              : "bg-white text-slate-600 border border-slate-200 hover:border-indigo-300 hover:text-indigo-600"
+                          }`}
+                        >
+                          {pageNum}
+                        </button>
+                      );
+                    })}
+
+                    <button
+                      type="button"
+                      onClick={() => setOtherCertPage((p) => Math.min(totalOtherPages, p + 1))}
+                      disabled={currentOtherPage >= totalOtherPages}
+                      aria-label="Halaman berikutnya"
+                      className="w-8 h-8 rounded-full border border-slate-200 bg-white hover:border-indigo-400 hover:text-indigo-600 text-slate-700 flex items-center justify-center transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed active:scale-95"
+                    >
+                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -752,62 +1113,138 @@ export default function Experience() {
         </div>
       )}
 
-      {/* Modal Preview Sertifikat */}
+      {/* Warm-Paper Editorial Certificate Viewer */}
       {selectedCert && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label={selectedCert.title}
           onClick={() => setSelectedCert(null)}
-          className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 transition-all duration-300"
+          className="fixed inset-0 z-70 bg-[#FAF9F6]/94 backdrop-blur-2xl overflow-y-auto select-none"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl border border-slate-200 relative animate-fade-in-up"
+            className="min-h-full max-w-6xl mx-auto px-4 sm:px-8 py-5 sm:py-8 flex flex-col justify-between gap-6"
           >
-            {/* Header */}
-            <div className="p-4 sm:p-6 border-b border-slate-100 flex items-center justify-between gap-3">
-              <div>
-                <span className="text-xs font-semibold text-indigo-600 uppercase tracking-wide">
-                  {selectedCert.issuer} · {selectedCert.year}
+            {/* Top Editorial Bar */}
+            <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-200/90">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="font-mono text-xs font-bold tracking-widest uppercase text-indigo-600 shrink-0">
+                  CREDENTIAL // {selectedCertIndex >= 0 ? String(selectedCertIndex + 1).padStart(2, "0") : "01"}
                 </span>
-                <h3 className="text-lg sm:text-xl font-bold text-slate-900">{selectedCert.title}</h3>
+                <span className="h-3.5 w-px bg-slate-300 shrink-0" />
+                <span className="text-xs font-semibold text-slate-600 truncate">
+                  {selectedCert.issuer}
+                </span>
               </div>
+
               <button
+                type="button"
                 onClick={() => setSelectedCert(null)}
-                aria-label="Tutup modal"
-                className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition-colors"
+                aria-label="Tutup pratinjau sertifikat"
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900 hover:bg-indigo-600 text-white text-xs font-semibold transition-all cursor-pointer active:scale-95 shrink-0"
               >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
+                <span>Kembali</span>
+                <span className="hidden sm:inline font-mono text-[10px] text-white/65 border-l border-white/20 pl-2">
+                  ESC
+                </span>
               </button>
             </div>
 
-            {/* Image viewer */}
-            <div className="relative aspect-[16/11] w-full bg-slate-50 flex items-center justify-center p-4">
-              <div className="relative w-full h-full rounded-xl overflow-hidden border border-slate-200 shadow-sm">
-                <Image
-                  src={selectedCert.image}
-                  alt={selectedCert.title}
-                  fill
-                  className="object-contain"
-                  sizes="(max-width: 1024px) 100vw, 800px"
-                />
+            {/* Split Editorial Spread */}
+            <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+              <div className="lg:col-span-7 xl:col-span-8">
+                <div
+                  onClick={() => setCertZoomed((z) => !z)}
+                  title={certZoomed ? "Klik untuk perkecil" : "Klik untuk zoom detail"}
+                  className={`relative w-full aspect-[16/11] max-h-[66vh] rounded-2xl sm:rounded-3xl overflow-hidden bg-white border border-slate-200/90 shadow-[0_24px_70px_rgba(15,23,42,0.12)] transition-all ${
+                    certZoomed ? "cursor-zoom-out" : "cursor-zoom-in"
+                  }`}
+                >
+                  <Image
+                    key={selectedCert.image}
+                    src={selectedCert.image}
+                    alt={selectedCert.title}
+                    fill
+                    className={`object-contain p-2 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                      certZoomed ? "scale-150" : "scale-100"
+                    }`}
+                    sizes="(max-width: 1024px) 95vw, 65vw"
+                  />
+                  <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-slate-900/75 text-white text-[10px] font-mono backdrop-blur-md pointer-events-none">
+                    {certZoomed ? "1.5x · Klik untuk reset" : "Klik foto untuk zoom"}
+                  </div>
+                </div>
               </div>
-            </div>
 
-            {/* Footer description */}
-            <div className="p-4 sm:p-6 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <p className="text-xs text-slate-600 max-w-lg leading-relaxed">
-                {selectedCert.desc}
-              </p>
-              <button
-                onClick={() => setSelectedCert(null)}
-                className="self-end sm:self-auto px-4 py-2 bg-slate-900 text-white rounded-full text-xs font-semibold hover:bg-indigo-600 transition-colors shrink-0"
-              >
-                Tutup
-              </button>
+              <div className="lg:col-span-5 xl:col-span-4 min-w-0 flex flex-col justify-between gap-6">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between text-xs font-mono text-slate-500">
+                    <span className="uppercase tracking-wider text-indigo-600 font-semibold">
+                      {selectedCert.badge}
+                    </span>
+                    <span className="font-bold text-slate-900">{selectedCert.year}</span>
+                  </div>
+
+                  <h3 className="font-editorial-serif text-2xl sm:text-3xl font-bold text-slate-900 leading-[1.2] tracking-tight">
+                    {selectedCert.title}
+                  </h3>
+
+                  {selectedCert.desc && (
+                    <p className="text-sm sm:text-[15px] text-slate-600 leading-relaxed">
+                      {selectedCert.desc}
+                    </p>
+                  )}
+
+                  <dl className="grid grid-cols-2 gap-3 pt-4 border-t border-slate-200/80 text-xs">
+                    <div className="col-span-2">
+                      <dt className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                        Penerbit
+                      </dt>
+                      <dd className="font-semibold text-slate-800 mt-0.5">{selectedCert.issuer}</dd>
+                    </div>
+                  </dl>
+                </div>
+
+                {allOrderedCerts.length > 1 && selectedCertIndex >= 0 && (
+                  <div className="flex items-center justify-between pt-4 border-t border-slate-200/80">
+                    <span className="font-mono text-xs text-slate-500">
+                      {String(selectedCertIndex + 1).padStart(2, "0")} /{" "}
+                      {String(allOrderedCerts.length).padStart(2, "0")}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedCert(
+                            allOrderedCerts[(selectedCertIndex - 1 + allOrderedCerts.length) % allOrderedCerts.length]
+                          )
+                        }
+                        aria-label="Sertifikat sebelumnya"
+                        className="w-8 h-8 rounded-full border border-slate-300 bg-white hover:border-indigo-500 hover:text-indigo-600 text-slate-700 flex items-center justify-center transition-all cursor-pointer active:scale-95"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedCert(
+                            allOrderedCerts[(selectedCertIndex + 1) % allOrderedCerts.length]
+                          )
+                        }
+                        aria-label="Sertifikat berikutnya"
+                        className="w-8 h-8 rounded-full border border-slate-300 bg-white hover:border-indigo-500 hover:text-indigo-600 text-slate-700 flex items-center justify-center transition-all cursor-pointer active:scale-95"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>

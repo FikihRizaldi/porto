@@ -74,6 +74,7 @@ export interface Certificate {
   badge: string;
   color?: string;
   image: string;
+  featured?: boolean;
   order_index?: number;
 }
 
