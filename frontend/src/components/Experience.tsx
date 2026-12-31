@@ -301,15 +301,11 @@ function ExperienceGalleryStrip({
   );
 }
 
-const OTHER_CERTS_PER_PAGE = 6;
-
 function FeaturedCertStrip({
   certs,
-  titleLabel,
   onSelectCert,
 }: {
   certs: Cert[];
-  titleLabel: string;
   onSelectCert: (cert: Cert) => void;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -330,6 +326,10 @@ function FeaturedCertStrip({
   };
 
   useEffect(() => {
+    const el = trackRef.current;
+    if (el) {
+      el.scrollLeft = 0;
+    }
     checkScroll();
     window.addEventListener("resize", checkScroll);
     return () => window.removeEventListener("resize", checkScroll);
@@ -374,17 +374,6 @@ function FeaturedCertStrip({
 
   return (
     <div>
-      <div className="flex items-center justify-center gap-2.5 mb-4">
-        <span className="h-px w-7 bg-slate-300" />
-        <span className="font-mono text-xs font-bold tracking-[0.16em] uppercase text-indigo-600">
-          {titleLabel}
-        </span>
-        <span className="font-mono text-xs text-slate-400">
-          ({String(certs.length).padStart(2, "0")})
-        </span>
-        <span className="h-px w-7 bg-slate-300" />
-      </div>
-
       <div className="relative">
         {/* Left / Right Floating Arrows (muncul otomatis saat jumlah kartu melebar/overflow) */}
         {hasOverflow && (
@@ -510,43 +499,21 @@ export default function Experience() {
   const displayItems = data.experiences && data.experiences.length > 0 ? data.experiences : workAndEducation;
   const displayCerts = (data.certificates && data.certificates.length > 0 ? data.certificates : certificates) as Cert[];
 
-  // Pisahkan Sertifikat Unggulan vs Sertifikat Lainnya (Arsip)
-  const hasExplicitFeaturedCert = displayCerts.some((c) => typeof c.featured === "boolean");
-  const featuredCerts = hasExplicitFeaturedCert
-    ? displayCerts.filter((c) => c.featured === true)
-    : displayCerts.slice(0, 2);
-  const otherCerts = hasExplicitFeaturedCert
-    ? displayCerts.filter((c) => c.featured !== true)
-    : displayCerts.slice(2);
+  // Satukan semua sertifikat dalam satu tampilan (yang ditandai unggulan tetap tampil lebih dulu)
+  const orderedCerts = [...displayCerts].sort((a, b) => {
+    const aFeat = a.featured === true ? 1 : 0;
+    const bFeat = b.featured === true ? 1 : 0;
+    return bFeat - aFeat;
+  });
 
   const [selectedCert, setSelectedCert] = useState<Cert | null>(null);
   const [certZoomed, setCertZoomed] = useState<boolean>(false);
-  const [otherCertPage, setOtherCertPage] = useState<number>(1);
-  const [otherBadgeFilter, setOtherBadgeFilter] = useState<string>("ALL");
 
   const [selectedGallery, setSelectedGallery] = useState<GalleryModalState | null>(null);
   const [isZoomed, setIsZoomed] = useState<boolean>(false);
   const touchStartXRef = useRef<number | null>(null);
 
-  const otherBadges = Array.from(
-    new Set(otherCerts.map((c) => (c.badge || "").trim()).filter(Boolean))
-  );
-  const activeOtherFilter =
-    otherBadgeFilter === "ALL" || otherBadges.includes(otherBadgeFilter) ? otherBadgeFilter : "ALL";
-  const filteredOtherCerts =
-    activeOtherFilter === "ALL"
-      ? otherCerts
-      : otherCerts.filter((c) => (c.badge || "").trim() === activeOtherFilter);
-
-  const totalOtherPages = Math.max(1, Math.ceil(filteredOtherCerts.length / OTHER_CERTS_PER_PAGE));
-  const currentOtherPage = Math.min(otherCertPage, totalOtherPages);
-  const otherStartIdx = (currentOtherPage - 1) * OTHER_CERTS_PER_PAGE;
-  const visibleOtherCerts = filteredOtherCerts.slice(
-    otherStartIdx,
-    otherStartIdx + OTHER_CERTS_PER_PAGE
-  );
-
-  const allOrderedCerts = [...featuredCerts, ...otherCerts];
+  const allOrderedCerts = orderedCerts;
   const selectedCertIndex = selectedCert
     ? allOrderedCerts.findIndex((c) => c.title === selectedCert.title && c.image === selectedCert.image)
     : -1;
@@ -723,9 +690,9 @@ export default function Experience() {
           </div>
         </div>
 
-        {/* Part 2: Sertifikasi Terverifikasi — Unggulan & Arsip */}
+        {/* Part 2: Sertifikasi Terverifikasi — Satu Tampilan Terpadu & Bisa Geser Kiri/Kanan */}
         <div>
-          <div className="flex items-center justify-between gap-3 mb-8">
+          <div className="flex items-center justify-between gap-3 mb-7">
             <div className="flex items-center gap-3 flex-1">
               <h3 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                 {t("exp.tab.certificates")}
@@ -733,165 +700,14 @@ export default function Experience() {
               <div className="h-px flex-1 bg-slate-200" />
             </div>
             <span className="font-mono text-xs text-slate-400 shrink-0">
-              {String(displayCerts.length).padStart(2, "0")} total
+              {String(orderedCerts.length).padStart(2, "0")} total
             </span>
           </div>
 
-          {/* 2A. Sertifikat Unggulan — Centered Tactile Credential Strip (Bisa Geser Kiri/Kanan) */}
-          {featuredCerts.length > 0 && (
-            <div className={otherCerts.length > 0 ? "mb-9 sm:mb-11" : ""}>
-              <FeaturedCertStrip
-                certs={featuredCerts}
-                titleLabel={t("exp.cert.featuredBadge")}
-                onSelectCert={setSelectedCert}
-              />
-            </div>
-          )}
-
-          {/* 2B. Sertifikat Lainnya / Arsip — Ultra-Compact Index Ledger + Pagination */}
-          {otherCerts.length > 0 && (
-            <div className={featuredCerts.length > 0 ? "pt-7 border-t border-slate-200/80" : ""}>
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                <div className="flex items-center gap-2.5">
-                  <h4 className="text-sm font-bold text-slate-800 tracking-tight">
-                    {t("exp.cert.otherTitle")}
-                  </h4>
-                  <span className="font-mono text-xs text-slate-400">
-                    ({String(otherCerts.length).padStart(2, "0")})
-                  </span>
-                </div>
-
-                {/* Badge Filter Pills (hanya muncul jika lebih dari 4 item & lebih dari 1 kategori) */}
-                {otherCerts.length > 4 && otherBadges.length > 1 && (
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOtherBadgeFilter("ALL");
-                        setOtherCertPage(1);
-                      }}
-                      className={`px-2.5 py-0.5 rounded-full text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
-                        activeOtherFilter === "ALL"
-                          ? "bg-slate-900 text-white"
-                          : "bg-white text-slate-600 border border-slate-200 hover:border-indigo-300"
-                      }`}
-                    >
-                      Semua
-                    </button>
-                    {otherBadges.map((badge) => (
-                      <button
-                        key={badge}
-                        type="button"
-                        onClick={() => {
-                          setOtherBadgeFilter(badge);
-                          setOtherCertPage(1);
-                        }}
-                        className={`px-2.5 py-0.5 rounded-full text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
-                          activeOtherFilter === badge
-                            ? "bg-slate-900 text-white"
-                            : "bg-white text-slate-600 border border-slate-200 hover:border-indigo-300"
-                        }`}
-                      >
-                        {badge}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 divide-y divide-slate-200/70 md:divide-y-0">
-                {visibleOtherCerts.map((cert, idx) => (
-                  <button
-                    key={cert.id || `${cert.title}-other-${idx}`}
-                    type="button"
-                    onClick={() => setSelectedCert(cert)}
-                    className="group w-full text-left py-2.5 md:border-b md:border-slate-200/70 flex items-center gap-3 hover:bg-white/75 px-2 -mx-2 rounded-lg md:rounded-none transition-colors cursor-pointer"
-                  >
-                    {/* Micro thumbnail */}
-                    <div className="relative w-11 h-8 rounded-md overflow-hidden bg-slate-100 border border-slate-200/80 shrink-0">
-                      <Image
-                        src={cert.image}
-                        alt={cert.title}
-                        fill
-                        sizes="48px"
-                        className="object-cover transition-transform duration-300 group-hover:scale-105"
-                      />
-                    </div>
-
-                    {/* Title + Issuer */}
-                    <div className="min-w-0 flex-1">
-                      <h5 className="text-[13px] sm:text-sm font-semibold text-slate-900 group-hover:text-indigo-600 transition-colors truncate">
-                        {cert.title}
-                      </h5>
-                      <p className="text-xs text-slate-500 truncate">
-                        {cert.issuer}
-                      </p>
-                    </div>
-
-                    {/* Year */}
-                    <span className="font-mono text-xs text-slate-400 group-hover:text-indigo-600 transition-colors shrink-0">
-                      {cert.year}
-                    </span>
-                  </button>
-                ))}
-              </div>
-
-              {/* Pagination Controls */}
-              {totalOtherPages > 1 && (
-                <div className="mt-5 pt-3 border-t border-slate-200/60 flex flex-wrap items-center justify-between gap-3">
-                  <span className="font-mono text-xs text-slate-400">
-                    {otherStartIdx + 1}–{Math.min(otherStartIdx + OTHER_CERTS_PER_PAGE, filteredOtherCerts.length)} dari {filteredOtherCerts.length}
-                  </span>
-
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setOtherCertPage((p) => Math.max(1, p - 1))}
-                      disabled={currentOtherPage <= 1}
-                      aria-label="Halaman sebelumnya"
-                      className="w-8 h-8 rounded-full border border-slate-200 bg-white hover:border-indigo-400 hover:text-indigo-600 text-slate-700 flex items-center justify-center transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed active:scale-95"
-                    >
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-                      </svg>
-                    </button>
-
-                    {Array.from({ length: totalOtherPages }, (_, i) => i + 1).map((pageNum) => {
-                      const isActive = pageNum === currentOtherPage;
-                      return (
-                        <button
-                          key={pageNum}
-                          type="button"
-                          onClick={() => setOtherCertPage(pageNum)}
-                          aria-label={`Halaman ${pageNum}`}
-                          aria-current={isActive ? "page" : undefined}
-                          className={`min-w-8 h-8 px-2.5 rounded-full text-xs font-mono font-semibold transition-all cursor-pointer ${
-                            isActive
-                              ? "bg-slate-900 text-white shadow-xs"
-                              : "bg-white text-slate-600 border border-slate-200 hover:border-indigo-300 hover:text-indigo-600"
-                          }`}
-                        >
-                          {pageNum}
-                        </button>
-                      );
-                    })}
-
-                    <button
-                      type="button"
-                      onClick={() => setOtherCertPage((p) => Math.min(totalOtherPages, p + 1))}
-                      disabled={currentOtherPage >= totalOtherPages}
-                      aria-label="Halaman berikutnya"
-                      className="w-8 h-8 rounded-full border border-slate-200 bg-white hover:border-indigo-400 hover:text-indigo-600 text-slate-700 flex items-center justify-center transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed active:scale-95"
-                    >
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+          <FeaturedCertStrip
+            certs={orderedCerts}
+            onSelectCert={setSelectedCert}
+          />
         </div>
       </div>
 
